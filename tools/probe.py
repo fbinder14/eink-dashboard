@@ -1,34 +1,32 @@
 import json, requests
-def zeig(name, url, params):
+K = {"User-Agent": "eink-dashboard/1.0 (privat)", "accept": "application/json"}
+def hole(url, params, t=20):
     try:
-        r = requests.get(url, params=params, timeout=30, headers={"accept": "application/json"})
-        print("==", name, r.status_code, r.headers.get("content-type"), len(r.content))
+        r = requests.get(url, params=params, timeout=t, headers=K)
         try:
-            d = r.json()
+            return r.status_code, r.json()
         except Exception:
-            print(r.text[:600]); return None
-        return d
+            return r.status_code, None
     except Exception as e:
-        print("==", name, "FEHLER", type(e).__name__, str(e)[:200]); return None
-for basis in ("https://efa.avv-augsburg.de/avv", "https://www.bayern-fahrplan.de/efa"):
-    d = zeig("stopfinder " + basis, basis + "/XML_STOPFINDER_REQUEST", {"outputFormat": "rapidJSON", "type_sf": "any", "name_sf": "Stadtbergen", "anyObjFilter_sf": 2, "version": "10.4.18.18"})
-    if d:
-        for l in (d.get("locations") or [])[:15]:
-            print("  ", l.get("id"), "|", l.get("name"), "|", l.get("type"), l.get("matchQuality"), [m for m in l.get("productClasses", [])])
-        if not d.get("locations"): print(json.dumps(d)[:800])
-    d = zeig("dm rapid " + basis, basis + "/XML_DM_REQUEST", {"outputFormat": "rapidJSON", "type_dm": "any", "name_dm": "Stadtbergen, Stadtbergen", "mode": "direct", "useRealtime": 1, "itdDate": "20261207", "itdTime": "0600", "limit": 40, "version": "10.4.18.18", "depType": "stopEvents"})
-    if d:
-        print("  keys", list(d)[:10], "events", len(d.get("stopEvents") or []))
-        for e in (d.get("stopEvents") or [])[:12]:
+        return type(e).__name__, None
+for basis in ("https://bahnland-bayern.de/efa", "https://mobile.defas-fgi.de/beg", "https://efa.mvv-muenchen.de/ng",
+              "https://www.efa-bw.de/nvbw", "http://efa.avv-augsburg.de/avv", "https://www.vrn.de/mngvrn", "https://efa.vrr.de/vrr"):
+    st, d = hole(basis + "/XML_STOPFINDER_REQUEST", {"outputFormat": "rapidJSON", "type_sf": "any", "name_sf": "Stadtbergen", "anyObjFilter_sf": 2})
+    orte = [l for l in ((d or {}).get("locations") or []) if l.get("type") == "stop"]
+    print("==", basis, "stopfinder", st, len(orte))
+    for l in orte[:12]:
+        print("   ", l.get("id"), "|", l.get("name"), "|", l.get("matchQuality"), l.get("productClasses"))
+    genau = [l for l in orte if l.get("name", "").replace("Stadtbergen", "").strip(" ,") == ""] or orte[:1]
+    for l in genau[:1]:
+        st, d = hole(basis + "/XML_DM_REQUEST", {"outputFormat": "rapidJSON", "type_dm": "any", "name_dm": l["id"], "mode": "direct", "useRealtime": 1, "itdDate": "20261207", "itdTime": "0600", "limit": 60, "depType": "stopEvents"})
+        ev = (d or {}).get("stopEvents") or []
+        print("   DM", l["id"], st, len(ev))
+        for e in ev[:60]:
             t = e.get("transportation", {})
-            print("  ", e.get("departureTimePlanned"), e.get("departureTimeEstimated"), t.get("number"), t.get("disassembledName"), "->", (t.get("destination") or {}).get("name"), "|", (e.get("location") or {}).get("name"), (e.get("location") or {}).get("id"), e.get("isCancelled"), e.get("realtimeStatus"))
-        if not d.get("stopEvents"): print(json.dumps(d)[:1200])
-    d = zeig("dm alt " + basis, basis + "/XML_DM_REQUEST", {"outputFormat": "JSON", "type_dm": "stop", "name_dm": "Stadtbergen", "place_dm": "Stadtbergen", "mode": "direct", "useRealtime": 1, "itdDate": "20261207", "itdTime": "0600", "limit": 12})
-    if d:
-        print("  keys", list(d)[:10])
-        for e in (d.get("departureList") or [])[:8]:
-            print("  ", e.get("dateTime"), e.get("realDateTime"), e.get("servingLine", {}).get("number"), e.get("servingLine", {}).get("direction"), e.get("stopName"), e.get("stopID"))
-        if not d.get("departureList"): print(json.dumps(d.get("dm", d))[:800])
-for art in ("SchoolHolidays", "PublicHolidays"):
-    d = zeig(art, "https://openholidaysapi.org/" + art, {"countryIsoCode": "DE", "subdivisionCode": "DE-BY", "languageIsoCode": "DE", "validFrom": "2026-12-01", "validTo": "2027-06-30"})
-    if d: print(json.dumps(d, ensure_ascii=False)[:1500])
+            if str(t.get("number", t.get("disassembledName"))).split()[-1] != "6" and len(ev) > 14:
+                continue
+            print("     ", e.get("departureTimePlanned"), e.get("departureTimeEstimated"), "|", t.get("number"), "|", t.get("disassembledName"), "|", (t.get("product") or {}).get("name"), "->", (t.get("destination") or {}).get("name"), "|", (e.get("location") or {}).get("name"), "|", e.get("isCancelled"), e.get("realtimeStatus"))
+        st, d = hole(basis + "/XML_DM_REQUEST", {"outputFormat": "rapidJSON", "type_dm": "any", "name_dm": l["id"], "mode": "direct", "useRealtime": 1, "limit": 8, "depType": "stopEvents"})
+        for e in ((d or {}).get("stopEvents") or [])[:8]:
+            t = e.get("transportation", {})
+            print("   jetzt", e.get("departureTimePlanned"), e.get("departureTimeEstimated"), t.get("number"), "->", (t.get("destination") or {}).get("name"), e.get("realtimeStatus"), e.get("isRealtimeControlled"))
