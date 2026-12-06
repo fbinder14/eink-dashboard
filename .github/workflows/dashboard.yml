@@ -40,6 +40,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
+      - run: python tools/probe.py
+        continue-on-error: true
       - run: python render.py --demo --vorschau vorschau-demo
       - uses: actions/upload-artifact@v7
         with:
