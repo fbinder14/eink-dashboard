@@ -1,0 +1,6 @@
+Pillow>=10,<13
+requests>=2.31
+PyYAML>=6
+icalendar>=6
+recurring-ical-events>=3
+tzdata
