@@ -57,3 +57,26 @@ tibber:
   aktueller_preis: stunde    # stunde = Stundenmittel (1 Update/Stunde, schont
                              # die Batterie) | viertelstunde = exakter Slot
   verbrauch_gestern: true    # kleiner Verbrauchswert von gestern
+
+# ---------------------------------------------------------------------------
+# Abfahrten: ersetzen morgens an Schultagen die Tesla-Anzeige.
+# Die Daten kommen ohne Zugangsdaten von öffentlichen Fahrplanservern (EFA).
+# ---------------------------------------------------------------------------
+abfahrten:
+  aktiv: true
+  display: tesla               # auf welchem Display die Abfahrten erscheinen
+  haltestelle_id: "de:09772:659"   # Stadtbergen (Schwab), Stadtbergen
+  haltestelle: Stadtbergen     # Anzeigetext
+  linie: "6"
+  richtung: ""                 # optional: nur Fahrten, deren Ziel diesen Text enthält
+  ziel_text: Hbf               # Anzeigetext hinter dem Pfeil
+  von: "06:00"                 # gezeigt werden Abfahrten von ... bis
+  bis: "08:00"
+  vorlauf_minuten: 20          # so früh wird umgeschaltet, damit um 6 Uhr alles steht
+  tage: schultage              # schultage | werktage (Mo–Fr) | taeglich
+  bundesland: DE-BY            # für Ferien und Feiertage
+  zusaetzlich_frei: []         # weitere schulfreie Tage, z. B. ["2027-11-17"]
+  verspaetung_ab: 2            # ab so vielen Minuten wird die Echtzeit rot gezeigt
+  server:                      # der erste erreichbare Server wird verwendet
+    - https://efa.mvv-muenchen.de/ng
+    - https://bahnland-bayern.de/efa

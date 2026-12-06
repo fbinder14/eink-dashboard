@@ -40,9 +40,25 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
-      - run: python tools/probe.py
-        continue-on-error: true
       - run: python render.py --demo --vorschau vorschau-demo
+      - name: Fahrplanserver und Ferienkalender prüfen (öffentliche Daten, nur zur Kontrolle)
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import yaml
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from dashboard import abfahrten, schultage
+          cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
+          jetzt = datetime.now(ZoneInfo(cfg["zeitzone"]))
+          roh, _ = abfahrten.holen(cfg, {}, jetzt, None)
+          f = roh["fahrten"]
+          print(len(f), "Abfahrten,", f[0]["plan"][11:16], "bis", f[-1]["plan"][11:16],
+                "| mit Echtzeit:", sum(1 for x in f if x["echt"]))
+          frei = schultage.freie_zeiten(cfg["abfahrten"]["bundesland"], jetzt.date())
+          print("Schulfrei in den nächsten 14 Tagen:", frei, "| heute Schultag:",
+                schultage.ist_schultag(jetzt.date(), frei, []))
+          PY
       - uses: actions/upload-artifact@v7
         with:
           name: vorschau-demo

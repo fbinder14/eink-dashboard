@@ -146,3 +146,60 @@ def test_unveraendert_und_ausfall(tmp_path):
     zustand = json.loads((c / "state.json").read_text())
     assert zustand["quellen"]["tibber"]["roh"]["slots"]
     assert zustand["quellen"]["tibber"]["fehler_seit"].startswith("2026-12-06T15:10")
+
+
+def test_abfahrten_und_schultage():
+    from dashboard import abfahrten, schultage
+    acfg = CFG["abfahrten"]
+    frueh = datetime(2026, 12, 7, 6, 10, tzinfo=TZ)
+
+    def fahrt(plan, echt=None, nummer="6", ziel="Friedberg, West P+R"):
+        return {"departureTimePlanned": plan, "departureTimeEstimated": echt,
+                "transportation": {"number": nummer, "destination": {"name": ziel}}}
+
+    antwort = {"stopEvents": [
+        fahrt("2026-12-07T04:55:00Z"),                          # 05:55 – vor dem Fenster
+        fahrt("2026-12-07T05:13:00Z", "2026-12-07T05:17:00Z"),  # 06:13, +4 Minuten
+        fahrt("2026-12-07T05:21:00Z", nummer="641"),            # anderer Bus
+        fahrt("2026-12-07T06:58:00Z", "2026-12-07T06:59:00Z"),  # 07:58, +1 Minute
+        fahrt("2026-12-07T07:06:00Z"),                          # 08:06 – nach dem Fenster
+    ]}
+    fahrten = abfahrten.auswerten(antwort, acfg, frueh)
+    assert [f["plan"][11:16] for f in fahrten] == ["06:13", "07:58"]
+    m = abfahrten.modell({"tag": "2026-12-07", "fahrten": fahrten}, CFG, CFG["displays"]["tesla"], frueh)
+    assert m["stunden"][0] == {"h": 6, "min": [{"m": "17", "rot": True, "aus": False}]}
+    assert m["stunden"][1]["min"] == [{"m": "58", "rot": False, "aus": False}]  # +1 gilt nicht als verspätet
+    # Fahrplan von gestern wird nicht als heutiger ausgegeben
+    assert abfahrten.modell({"tag": "2026-12-06", "fahrten": fahrten}, CFG, CFG["displays"]["tesla"], frueh)["stunden"] == []
+    dcfg = CFG["displays"]["tesla"]
+    _pruefe_bild(abfahrten.zeichnen(abfahrten.modell(abfahrten.demo(CFG, frueh), CFG, dcfg, frueh), frueh, None, dcfg), dcfg)
+
+    # Zeitfenster: 20 Minuten Vorlauf, Ende um 8 Uhr
+    assert not abfahrten.im_zeitfenster(acfg, frueh.replace(hour=5, minute=39))
+    assert abfahrten.im_zeitfenster(acfg, frueh.replace(hour=5, minute=40))
+    assert abfahrten.im_zeitfenster(acfg, frueh.replace(hour=7, minute=59))
+    assert not abfahrten.im_zeitfenster(acfg, frueh.replace(hour=8, minute=0))
+
+    # Schultage: Wochenende, Ferien, Feiertage und Zusatztage zählen nicht
+    frei = [["2026-12-24", "2027-01-08"], ["2027-05-13", "2027-05-13"]]
+    tag = lambda s: datetime.fromisoformat(s).date()
+    assert schultage.ist_schultag(tag("2026-12-07"), frei, [])
+    assert not schultage.ist_schultag(tag("2026-12-12"), frei, [])       # Samstag
+    assert not schultage.ist_schultag(tag("2026-12-24"), frei, [])       # erster Ferientag
+    assert not schultage.ist_schultag(tag("2027-01-08"), frei, [])       # letzter Ferientag
+    assert schultage.ist_schultag(tag("2027-01-11"), frei, [])
+    assert not schultage.ist_schultag(tag("2027-05-13"), frei, [])       # Feiertag
+    assert not schultage.ist_schultag(tag("2027-11-17"), frei, ["2027-11-17"])
+
+
+def test_umschalten_tesla_abfahrten(tmp_path):
+    def lauf(jetzt):
+        ziel = tmp_path / jetzt.replace(":", "")
+        subprocess.run([sys.executable, str(WURZEL / "render.py"), "--demo", "--config", str(WURZEL / "config.yaml"),
+                        "--out", str(ziel), "--vorschau", str(tmp_path / "v"), "--jetzt", jetzt],
+                       check=True, cwd=WURZEL, capture_output=True)
+        return json.loads((ziel / "state.json").read_text())["quellen"]
+
+    assert "abfahrten" in lauf("2026-12-07T06:30")          # Montagmorgen
+    assert "abfahrten" not in lauf("2026-12-07T08:05")      # danach wieder Tesla
+    assert "abfahrten" not in lauf("2026-12-06T06:30")      # Sonntag

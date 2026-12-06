@@ -17,11 +17,12 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from dashboard import NichtEingerichtet, kalender, tesla, tibber
+from dashboard import NichtEingerichtet, abfahrten, kalender, schultage, tesla, tibber
 from dashboard.zeichnen import WOCHENTAGE_KURZ, hinweiskarte
 
-MODULE = {"kalender": kalender, "tesla": tesla, "tibber": tibber}
-QUELLE = {"kalender": "Kalender", "tesla": "Tessie", "tibber": "Tibber"}
+DISPLAYS = ["kalender", "tesla", "tibber"]
+MODULE = {"kalender": kalender, "tesla": tesla, "tibber": tibber, "abfahrten": abfahrten}
+QUELLE = {"kalender": "Kalender", "tesla": "Tessie", "tibber": "Tibber", "abfahrten": "Fahrplan"}
 
 
 def sha(daten: bytes) -> str:
@@ -34,7 +35,7 @@ def warnung(text: str) -> None:
 
 def konfig_laden(pfad: Path, env: dict) -> dict:
     cfg = yaml.safe_load(pfad.read_text(encoding="utf-8"))
-    for name in MODULE:
+    for name in DISPLAYS:
         d = cfg["displays"][name]
         if not (isinstance(d.get("breite"), int) and isinstance(d.get("hoehe"), int)):
             sys.exit(f"config.yaml: displays.{name} braucht breite und hoehe als ganze Zahlen")
@@ -47,9 +48,9 @@ def konfig_laden(pfad: Path, env: dict) -> dict:
     return cfg
 
 
-def ein_display(name: str, cfg: dict, env: dict, jetzt: datetime, q_alt: dict, demo: bool):
-    """Gibt (Leinwand, neuer Quellen-Zustand) zurück – wirft nie."""
-    modul, dcfg = MODULE[name], cfg["displays"][name]
+def ein_display(name: str, dcfg: dict, cfg: dict, env: dict, jetzt: datetime, q_alt: dict, demo: bool):
+    """Rendert das Modul `name` für ein Display. Gibt (Leinwand, Quellen-Zustand) zurück – wirft nie."""
+    modul = MODULE[name]
     roh, probleme, karte = None, [], None
     try:
         if demo:
@@ -125,13 +126,20 @@ def main() -> int:
     if out:
         out.mkdir(parents=True, exist_ok=True)
 
-    state_neu = {"version": 1, "erzeugt": jetzt.isoformat(), "quellen": {}, "bilder": {}}
+    # Quellen, die in diesem Lauf nicht gezeigt werden, behalten ihren letzten Stand
+    state_neu = {"version": 1, "erzeugt": jetzt.isoformat(), "bilder": {},
+                 "quellen": dict(state_alt.get("quellen") or {}), "ferien": state_alt.get("ferien")}
+    acfg = cfg.get("abfahrten") or {}
+    tram = False
+    if acfg.get("aktiv") and abfahrten.im_zeitfenster(acfg, jetzt):
+        tram, state_neu["ferien"] = schultage.heute_anzeigen(acfg, jetzt, state_alt.get("ferien"), a.demo)
     geaendert = False
-    for name in MODULE:
-        q_alt = state_alt.get("quellen", {}).get(name) or {}
-        lw, zustand = ein_display(name, cfg, env, jetzt, q_alt, a.demo)
+    for name in DISPLAYS:
+        quelle = "abfahrten" if tram and acfg.get("display", "tesla") == name else name
+        q_alt = state_alt.get("quellen", {}).get(quelle) or {}
+        lw, zustand = ein_display(quelle, cfg["displays"][name], cfg, env, jetzt, q_alt, a.demo)
         jpg = lw.jpeg(cfg.get("jpeg_qualitaet", 100))
-        state_neu["quellen"][name] = zustand
+        state_neu["quellen"][quelle] = zustand
         state_neu["bilder"][name] = sha(jpg)
         (vorschau / f"{name}.png").write_bytes(lw.png())
         alt_datei = alt_ordner / f"{name}.jpg" if alt_ordner else None
@@ -140,8 +148,12 @@ def main() -> int:
         if out:
             (out / f"{name}.jpg").write_bytes(jpg)
         d = cfg["displays"][name]
-        print(f"{name}: {d['breite']}x{d['hoehe']} px, {len(jpg) // 1024} kB, "
+        print(f"{name}{' (Abfahrten)' if quelle != name else ''}: {d['breite']}x{d['hoehe']} px, {len(jpg) // 1024} kB, "
               f"{'unverändert' if gleich else 'geändert'}")
+    if a.demo and acfg.get("aktiv"):  # Abfahrten immer zusätzlich als Vorschau
+        ziel = cfg["displays"][acfg.get("display", "tesla")]
+        lw, _ = ein_display("abfahrten", ziel, cfg, env, jetzt, {}, True)
+        (vorschau / "abfahrten.png").write_bytes(lw.png())
     if out:
         (out / "state.json").write_text(json.dumps(state_neu, ensure_ascii=False), encoding="utf-8")
 

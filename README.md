@@ -14,6 +14,10 @@ Drei E-Ink-Preisschilder (Solum M3 mit [OpenEPaperLink](https://github.com/OpenE
 - **Tesla:** Akkustand, Reichweite, Ladestatus (lädt / angesteckt / nicht angesteckt, Ladeleistung, voraussichtliches Ende), Ladelimit. Es werden nur die bei Tessie gespeicherten Daten gelesen – das Auto wird nie aufgeweckt.
 - **Tibber:** aktueller Preis, Preiskurve heute + morgen, günstigstes zusammenhängendes Ladefenster über Nacht (Standard 4 h) mit Durchschnittspreis und geschätzten Kosten, Verbrauch von gestern.
 
+- **Abfahrten (morgens statt Tesla):** An bayerischen Schultagen zeigt das Tesla-Display von 5:40 bis 8:00 Uhr die Abfahrten der Tram 6 ab Stadtbergen zwischen 6 und 8 Uhr, danach wieder die Tesla-Daten. Verspätungen ab 2 Minuten erscheinen rot mit der tatsächlichen Minute, Ausfälle rot durchgestrichen. Haltestelle, Linie, Zeiten und Tage stehen unter `abfahrten` in der `config.yaml`; dafür sind keine Zugangsdaten nötig.
+
+![Abfahrten](docs/abfahrten.png)
+
 **„Stand"** ist der Zeitpunkt, zu dem sich der Inhalt eines Displays zuletzt geändert hat (beim Tesla: Zeitstempel der Fahrzeugdaten). Die Uhrzeit läuft absichtlich nicht bei jedem Lauf weiter – sonst würde sich jedes Bild alle 15 Minuten ändern und die Knopfzellen wären schnell leer.
 
 **Fällt eine Quelle aus**, bleibt der letzte Stand stehen und es erscheint ein roter Hinweis („⚠ Tibber: kein Abruf seit So. 15:10").
@@ -83,6 +87,14 @@ python render.py --demo --jetzt 2026-12-06T02:30     # anderen Zeitpunkt simulie
 
 Die Vorschau liegt danach als PNG in `vorschau/`. Mit echten Daten: die Secrets als Umgebungsvariablen setzen und `python render.py` ohne `--demo` aufrufen. Tests: `pip install pytest && python -m pytest`.
 
+## Abfahrten: Grenzen
+
+- Die Liste zeigt feste Abfahrtsminuten, keinen Countdown. Die Action läuft nur alle 15 Minuten und der Access Point holt das Bild ebenfalls nur in Abständen, ein Countdown wäre immer veraltet.
+- Echtzeit gibt es erst kurz vor der Abfahrt. Eine rote Minute kann deshalb bis zu etwa 30 Minuten alt sein („Stand" in der Kopfzeile beachten).
+- Schultag heißt: Montag bis Freitag, keine bayerischen Schulferien, kein Feiertag (Quelle: [OpenHolidays API](https://www.openholidaysapi.org)). Einzelne schulfreie Tage, die dort fehlen, trägst du unter `zusaetzlich_frei` ein. Ist der Ferienkalender nicht erreichbar und kein früherer Stand vorhanden, gilt Montag bis Freitag als Schultag.
+- Fahrplandaten kommen vom Auskunftsserver des MVV (bayernweite Daten mit Echtzeit der Augsburger Tram), ersatzweise von Bahnland Bayern. Der Server des AVV selbst ist von GitHub aus nicht erreichbar.
+- Eine andere Haltestelle findest du über die Haltestellensuche des Servers; die Kennung hat die Form `de:09772:659`.
+
 ## Zeitplan
 
 - Tagsüber alle 15 Minuten, nachts stündlich. cron läuft bei GitHub in UTC und kennt keine Sommerzeit: „tagsüber" ist 05–23 Uhr im Winter und 06–24 Uhr im Sommer. Geplante Läufe starten bei GitHub oft einige Minuten verspätet.
@@ -114,6 +126,8 @@ config.yaml               Auflösungen und Einstellungen
 dashboard/kalender.py     iCal lesen, Kalenderbild
 dashboard/tesla.py        Tessie (nur gecachte Daten), Teslabild
 dashboard/tibber.py       Tibber GraphQL, Ladefenster, Preisdiagramm
+dashboard/abfahrten.py    Abfahrten einer Linie (EFA-Fahrplanserver)
+dashboard/schultage.py    Schultage aus Ferien- und Feiertagskalender
 dashboard/zeichnen.py     Palette Schwarz/Weiß/Rot, Schrift ohne Kantenglättung, JPEG-Ausgabe
 fonts/                    DejaVu Sans (Lizenz liegt bei)
 site-root/                leere Startseite und robots.txt für GitHub Pages
