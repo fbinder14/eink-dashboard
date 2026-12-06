@@ -1,0 +1,59 @@
+# Konfiguration des E-Ink-Dashboards
+# ACHTUNG: Dieses Repository ist öffentlich. Hier stehen keine Zugangsdaten
+# und möglichst keine vollen Namen – dafür gibt es GitHub Secrets (siehe README).
+
+zeitzone: Europe/Berlin
+
+# JPEG-Qualität. 100 = keine sichtbaren Artefakte (Empfehlung OpenEPaperLink).
+# Nur senken (z. B. 95), falls der Access Point mit der Dateigröße Probleme hat.
+jpeg_qualitaet: 100
+
+# ---------------------------------------------------------------------------
+# Displays
+# breite/hoehe: PLATZHALTER! Bitte die echten Werte aus der Weboberfläche des
+# Access Points ablesen (Tag anklicken -> Auflösung) und hier eintragen.
+# Das Bild wird exakt in breite x hoehe ausgegeben.
+# drehung: 0, 90, 180 oder 270 Grad im Uhrzeigersinn. Bei 90/270 wird der
+# Inhalt hochkant gezeichnet, die Datei bleibt trotzdem breite x hoehe groß.
+# ---------------------------------------------------------------------------
+displays:
+  kalender:
+    breite: 800      # PLATZHALTER – vom Access Point ablesen
+    hoehe: 480       # PLATZHALTER – vom Access Point ablesen
+    drehung: 0
+  tesla:
+    breite: 384      # PLATZHALTER – vom Access Point ablesen
+    hoehe: 184       # PLATZHALTER – vom Access Point ablesen
+    drehung: 0
+  tibber:
+    breite: 384      # PLATZHALTER – vom Access Point ablesen
+    hoehe: 184       # PLATZHALTER – vom Access Point ablesen
+    drehung: 0
+
+kalender:
+  folgetage: 4               # heute + so viele weitere Tage
+  # Person 1 wird schwarz, Person 2 rot dargestellt, jeweils mit Kürzel.
+  # Optional per Secret KALENDER_NAMEN überschreibbar ("Name1,Name2").
+  personen:
+    - name: Person 1
+      kuerzel: "1"
+    - name: Person 2
+      kuerzel: "2"
+
+tesla:
+  # Fahrzeugname wie in der Tesla-App. Alternativ/zusätzlich Secret TESSIE_VIN.
+  fahrzeug: SniffleSnuff
+  reichweite: rated          # rated = Anzeige wie im Auto, est = geschätzt
+
+tibber:
+  # Auswahl des Hauses: Teil von Spitzname, Straße, Ort oder PLZ (oder die
+  # Home-ID). Optional per Secret/Variable TIBBER_HAUS überschreibbar.
+  haus: Stadtbergen
+  ladefenster_stunden: 4     # Länge des gesuchten Ladefensters
+  ladeleistung_kw: 10.5      # für die Kostenschätzung
+  nacht_von: 20              # Ladefenster wird zwischen nacht_von ...
+  nacht_bis: 8               # ... und nacht_bis (Folgetag) gesucht
+  balken: stunde             # stunde | viertelstunde (Diagramm)
+  aktueller_preis: stunde    # stunde = Stundenmittel (1 Update/Stunde, schont
+                             # die Batterie) | viertelstunde = exakter Slot
+  verbrauch_gestern: true    # kleiner Verbrauchswert von gestern
