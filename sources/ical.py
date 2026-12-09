@@ -1,0 +1,201 @@
+"""Google Kalender und Müllkalender über iCal-Adressen.
+
+GCAL_ICS_URLS: eine oder mehrere „Privatadressen im iCal-Format“ aus Google Kalender,
+               eine pro Zeile. Optional mit Kürzel davor: "Lena|https://…".
+WASTE_ICS_URL: iCal-Adresse des Abfallkalenders der Gemeinde (oder ein Google-Kalender).
+"""
+from datetime import date, datetime, time, timedelta
+
+import icalendar
+import recurring_ical_events
+import requests
+
+from .util import TZ, env, kurzdatum, now
+
+
+def _load(url):
+    r = requests.get(url, timeout=30)
+    r.raise_for_status()
+    return icalendar.Calendar.from_ical(r.content)
+
+
+def _events(cal, start, end):
+    out = []
+    for ev in recurring_ical_events.of(cal).between(start, end):
+        s = ev.get("DTSTART").dt
+        e = ev.get("DTEND").dt if ev.get("DTEND") else None
+        allday = not isinstance(s, datetime)
+        if not allday:
+            s = s.astimezone(TZ) if s.tzinfo else s.replace(tzinfo=TZ)
+            e = (e.astimezone(TZ) if e.tzinfo else e.replace(tzinfo=TZ)) if e else s
+        out.append({"start": s, "end": e, "allday": allday,
+                    "title": str(ev.get("SUMMARY", "")).strip(),
+                    "where": str(ev.get("LOCATION", "") or "").split(",")[0].strip()})
+    return out
+
+
+# ---------------------------------------------------------------- Familienkalender
+def demo_calendar():
+    return {
+        "today": [
+            {"t": "07:15", "w": "Lena: Sportzeug mitnehmen", "s": "Erinnerung", "done": True, "nx": False},
+            {"t": "14:30", "w": "Max Fußballtraining", "s": "Sportplatz Nord · bringt Papa", "done": False, "nx": True},
+            {"t": "16:00", "w": "Lena Klavierstunde", "s": "Musikschule", "done": False, "nx": False},
+            {"t": "18:30", "w": "Abendessen bei Müllers", "s": "alle", "done": False, "nx": False},
+            {"t": "19:30", "w": "Elternabend 7b", "s": "Mama · Raum 112", "done": False, "nx": False},
+        ],
+        "allday": ["Adventskalender auffüllen"],
+        "birthday": "Do: Oma Rosi wird 75",
+        "tomorrow": "08:00 Lena Mathe-Schulaufgabe",
+        "demo": True,
+    }
+
+
+def fetch_calendar(max_items=6):
+    urls = [u.strip() for u in env("GCAL_ICS_URLS").splitlines() if u.strip()]
+    if not urls:
+        return demo_calendar()
+    t = now()
+    day0 = datetime.combine(t.date(), time.min, TZ)
+    evs = []
+    try:
+        for line in urls:
+            who, url = (line.split("|", 1) if "|" in line and not line.startswith("http") else ("", line))
+            for e in _events(_load(url), day0, day0 + timedelta(days=8)):
+                e["who"] = who.strip()
+                evs.append(e)
+    except Exception as e:  # noqa: BLE001
+        print("Kalender: Abruf fehlgeschlagen, nutze Demodaten:", e)
+        return demo_calendar()
+
+    def label(e):
+        return f"{e['who']}: {e['title']}" if e["who"] else e["title"]
+
+    def day_of(e):
+        return e["start"] if e["allday"] else e["start"].date()
+
+    today, allday, birthdays, tomorrow = [], [], [], []
+    for e in sorted(evs, key=lambda e: (day_of(e), not e["allday"],
+                                         e["start"] if not e["allday"] else datetime.min.replace(tzinfo=TZ))):
+        d = day_of(e)
+        is_bday = "geburtstag" in e["title"].lower()
+        if is_bday and t.date() <= d <= t.date() + timedelta(days=6):
+            when = "Heute" if d == t.date() else ("Morgen" if d == t.date() + timedelta(1) else kurzdatum(d).split()[0])
+            name = e["title"].replace("Geburtstag", "").replace("geburtstag", "").strip(" :-–")
+            birthdays.append(f"{when}: {name}")
+            continue
+        if d == t.date():
+            if e["allday"]:
+                allday.append(label(e))
+            else:
+                today.append(e)
+        elif d == t.date() + timedelta(days=1) and not e["allday"]:
+            tomorrow.append(f"{e['start']:%H:%M} {label(e)}")
+
+    items, nx_set = [], False
+    for e in today:
+        done = e["end"] <= t
+        nx = (not done) and (not nx_set)
+        nx_set = nx_set or nx
+        sub = " · ".join(x for x in [e["where"], f"bis {e['end']:%H:%M}" if (e["end"] - e["start"]) > timedelta(hours=1) else ""] if x)
+        items.append({"t": f"{e['start']:%H:%M}", "w": label(e), "s": sub, "done": done, "nx": nx})
+    # Zu viele Termine: erledigte zuerst weglassen
+    while len(items) > max_items and any(i["done"] for i in items):
+        items.remove(next(i for i in items if i["done"]))
+    hidden = max(0, len(items) - max_items)
+    items = items[:max_items]
+    return {"today": items, "hidden": hidden, "allday": allday[:2],
+            "birthday": birthdays[0] if birthdays else "",
+            "tomorrow": tomorrow[0] if tomorrow else "", "demo": False}
+
+
+# ---------------------------------------------------------------- Müll
+BINS = [  # (Anzeigename, Suchbegriffe)
+    ("Papier", ["papier", "blaue", "pappe"]),
+    ("Gelber Sack", ["gelb", "wertstoff", "verpackung"]),
+    ("Restmüll", ["rest", "graue", "schwarze"]),
+    ("Bio", ["bio", "braune", "grün"]),
+]
+
+
+def _bin_name(title):
+    low = title.lower()
+    for name, keys in BINS:
+        if any(k in low for k in keys):
+            return name
+    return None
+
+
+def summarize_waste(pickups, t):
+    """pickups: Liste (date, Name). Ergebnis für beide Displays."""
+    nxt = {}
+    for d, name in sorted(pickups):
+        if d >= t.date() and name not in nxt:
+            # Am Abholtag nach 12 Uhr gilt die Abholung als erledigt
+            if d == t.date() and t.hour >= 12:
+                continue
+            nxt[name] = d
+    tomorrow = t.date() + timedelta(days=1)
+    bins = []
+    for name, _ in BINS:
+        if name not in nxt:
+            continue
+        d = nxt[name]
+        if d == tomorrow and t.hour >= 12:
+            bins.append({"n": name, "d": "heute Abend raus", "hot": True, "date": d})
+        elif d == tomorrow:
+            bins.append({"n": name, "d": "morgen Abholung", "hot": True, "date": d})
+        elif d == t.date():
+            bins.append({"n": name, "d": "heute Abholung", "hot": True, "date": d})
+        else:
+            bins.append({"n": name, "d": kurzdatum(d), "hot": False, "date": d})
+    bins.sort(key=lambda b: b["date"])
+    hot = [b for b in bins if b["hot"]]
+    rest = [b for b in bins if not b["hot"]]
+    door = None
+    if hot:
+        b = hot[0]
+        door = {
+            "badge": "HEUTE ABEND" if b["d"] == "heute Abend raus" else ("HEUTE" if b["date"] == t.date() else "MORGEN"),
+            "head": "Bitte rausstellen" if b["date"] != t.date() else "Wird heute abgeholt",
+            "main": " + ".join(x["n"] for x in hot if x["date"] == b["date"]),
+            "sub1": f"Abholung {kurzdatum(b['date'])}",
+            "sub2": f"Danach: {rest[0]['n']} {rest[0]['d']}" if rest else "",
+        }
+    elif rest:
+        b = rest[0]
+        door = {"badge": "", "head": "Nächste Abholung", "main": b["n"], "sub1": b["d"],
+                "sub2": f"Danach: {rest[1]['n']} {rest[1]['d']}" if len(rest) > 1 else ""}
+    return {"bins": bins[:4], "door": door}
+
+
+def demo_waste():
+    t = now()
+    td = t.date()
+    pickups = [(td + timedelta(1), "Papier"), (td + timedelta(7), "Gelber Sack"),
+               (td + timedelta(4), "Restmüll"), (td + timedelta(10), "Bio")]
+    d = summarize_waste(pickups, t.replace(hour=max(t.hour, 18)) if env("DEMO_ABEND") else t)
+    d["demo"] = True
+    return d
+
+
+def fetch_waste():
+    url = env("WASTE_ICS_URL")
+    if not url:
+        return demo_waste()
+    t = now()
+    day0 = datetime.combine(t.date(), time.min, TZ)
+    try:
+        evs = _events(_load(url), day0, day0 + timedelta(days=45))
+    except Exception as e:  # noqa: BLE001
+        print("Müll: Abruf fehlgeschlagen, nutze Demodaten:", e)
+        return demo_waste()
+    pickups = []
+    for e in evs:
+        name = _bin_name(e["title"])
+        if name:
+            d = e["start"] if e["allday"] else e["start"].date()
+            pickups.append((d, name))
+    d = summarize_waste(pickups, t)
+    d["demo"] = False
+    return d

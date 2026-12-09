@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Erzeugt die Bilder für die drei OpenEPaperLink-Schilder.
+
+Aufruf:  python render.py [ausgabeordner]
+Ohne gesetzte Zugangsdaten (Umgebungsvariablen) werden Demodaten verwendet.
+"""
+import os
+import sys
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+from sources import ical, tibber, weather
+from sources.util import MONATE, WOCHENTAGE, env, now
+
+ROOT = Path(__file__).resolve().parent
+TPL = ROOT / "templates"
+
+# Name -> (Vorlage, Größe). Größen per Umgebungsvariable überschreibbar, z. B. KUECHE_GROESSE=640x384
+DISPLAYS = {
+    "kueche": ("kueche.html", env("KUECHE_GROESSE") or "800x480", "Küche"),
+    "haustuer": ("haustuer.html", env("HAUSTUER_GROESSE") or "384x184", "Haustür"),
+    "waschkueche": ("waschkueche.html", env("WASCHKUECHE_GROESSE") or "384x184", "Waschküche"),
+}
+BASE = {"kueche.html": 800, "haustuer.html": 384, "waschkueche.html": 384}
+
+PALETTE = [(255, 255, 255), (0, 0, 0), (255, 0, 0)]
+
+
+def to_three_colors(img: Image.Image) -> Image.Image:
+    """Jedes Pixel auf Weiß, Schwarz oder Rot runden (ohne Rastern)."""
+    img = img.convert("RGB")
+    px = img.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b = px[x, y]
+            if r > 150 and g < 110 and b < 110:
+                px[x, y] = PALETTE[2]
+            elif (r + g + b) / 3 >= 140:
+                px[x, y] = PALETTE[0]
+            else:
+                px[x, y] = PALETTE[1]
+    return img
+
+
+def context():
+    t = now()
+    wx, el, cal, waste = weather.fetch(), tibber.fetch(), ical.fetch_calendar(), ical.fetch_waste()
+    return {
+        "head": {
+            "weekday": WOCHENTAGE[t.weekday()],
+            "date": f"{t.day}. {MONATE[t.month - 1]} {t.year}",
+            "kw": t.isocalendar().week, "stand": t.strftime("%H:%M"), "time": t.strftime("%H:%M"),
+        },
+        "wx": wx, "el": el, "cal": cal, "waste": waste,
+        "demo": any(x.get("demo") for x in (wx, el, cal, waste)) and not env("DEMO_HINWEIS_AUS"),
+    }
+
+
+def main(out_dir: str = "out"):
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    ctx = context()
+    jenv = Environment(loader=FileSystemLoader(TPL), autoescape=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            executable_path=os.environ.get("CHROME_PATH") or None,
+            args=["--font-render-hinting=none", "--disable-lcd-text"])
+        for name, (tpl, size, place) in DISPLAYS.items():
+            w, h = (int(v) for v in size.lower().split("x"))
+            html = jenv.get_template(tpl).render(
+                **{**ctx, "head": {**ctx["head"], "place": f"{place} · {w}×{h}"}}, zoom=w / BASE[tpl])
+            tmp = TPL / f"_{name}.html"
+            tmp.write_text(html, encoding="utf-8")
+            # Doppelt so groß rendern und herunterrechnen: sauberere Schriftkanten nach dem Runden
+            page = browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=2)
+            page.goto(tmp.as_uri())
+            page.evaluate("document.fonts.ready")
+            page.screenshot(path=str(out / f"{name}_2x.png"))
+            page.close()
+            tmp.unlink()
+            img = Image.open(out / f"{name}_2x.png").resize((w, h), Image.LANCZOS)
+            (out / f"{name}_2x.png").unlink()
+            img = to_three_colors(img)
+            img.save(out / f"{name}.png", optimize=True)
+            # Der Access Point erwartet JPEG (nicht progressiv) in exakter Auflösung
+            img.save(out / f"{name}.jpg", quality=95, subsampling=0, progressive=False)
+            print(f"{name}: {w}×{h} gespeichert")
+        browser.close()
+
+
+if __name__ == "__main__":
+    main(*(sys.argv[1:2]))

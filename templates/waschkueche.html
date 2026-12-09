@@ -1,0 +1,24 @@
+{% import "icons.html" as ic %}<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="panel.css"><style>
+.sm{width:384px;height:184px}
+.wash{padding:8px 12px 6px;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:700;border-bottom:2px solid #000;padding-bottom:2px}
+.top span{font-weight:500;font-size:13px}
+.rec{display:flex;align-items:center;gap:10px;margin:5px 0 4px}
+.rec svg{flex:none}
+.q{font-size:15px;font-weight:600;line-height:1.1}
+.q.s{font-weight:500;font-size:14px}
+.a{font-size:28px;font-weight:800;line-height:1}
+.bars{height:46px;flex:none}
+.demo{top:30px;bottom:auto}
+</style></head><body>
+<div class="p sm wash">
+ <div class="top">Strom jetzt {{ el.now }} ct <span>{{ el.level }} · Stand {{ head.time }}</span></div>
+ <div class="rec">{{ ic.washer() }}
+  <div><div class="q">Waschen, Trockner, E-Auto?</div><div class="a{{ ' r' if el.rec != 'Jetzt ist gut' }}">{{ el.rec }}</div><div class="q s">{{ el.rec_sub }}</div></div>
+ </div>
+ <div class="bars">{% for b in el.bars %}<div class="{{ b.k }}" style="height:{{ b.h }}%"></div>{% endfor %}</div>
+ <div class="axis"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+ {% if demo %}<span class="demo">DEMO</span>{% endif %}
+</div>
+</body></html>

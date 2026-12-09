@@ -1,0 +1,21 @@
+/* Nur drei Farben: Schwarz, Weiß, Rot. Alles andere wird beim Speichern hart gerundet. */
+@font-face{font-family:B;font-weight:400;src:url(../fonts/BarlowSemiCondensed-Regular.ttf)}
+@font-face{font-family:B;font-weight:500;src:url(../fonts/BarlowSemiCondensed-Medium.ttf)}
+@font-face{font-family:B;font-weight:600;src:url(../fonts/BarlowSemiCondensed-SemiBold.ttf)}
+@font-face{font-family:B;font-weight:700;src:url(../fonts/BarlowSemiCondensed-Bold.ttf)}
+@font-face{font-family:B;font-weight:800;src:url(../fonts/BarlowSemiCondensed-ExtraBold.ttf)}
+:root{--r:#ff0000}
+*{box-sizing:border-box;margin:0}
+html,body{background:#fff;color:#000;font-family:B,sans-serif;overflow:hidden}
+.p{background:#fff;color:#000;overflow:hidden;position:relative}
+.r{color:var(--r)}.rb{background:var(--r);color:#fff}
+.dith{background:repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/2px 2px}
+.lbl{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:2px;margin-bottom:6px}
+.lbl i{font-style:normal;font-weight:500;font-size:13px}
+.bars{flex:1;display:flex;align-items:flex-end;gap:2px;border-bottom:2px solid #000}
+.bars div{flex:1;border:2px solid #000;border-bottom:0}
+.bars .c{background:#000}
+.bars .x{background:var(--r);border-color:var(--r)}
+.bars .g{background:repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/2px 2px}
+.axis{display:flex;justify-content:space-between;font-size:12px;font-weight:600}
+.demo{position:absolute;right:4px;bottom:2px;font-size:11px;font-weight:700;background:#fff;padding:0 3px}

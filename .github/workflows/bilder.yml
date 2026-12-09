@@ -1,0 +1,75 @@
+name: Bilder erzeugen
+
+on:
+  schedule:
+    # Zeiten in UTC (deutsche Zeit = UTC+1, im Sommer +2).
+    # Tagsüber alle 30 Minuten, nachts einmal um 3 Uhr UTC.
+    - cron: "*/30 4-21 * * *"
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: bilder
+  cancel-in-progress: true
+
+jobs:
+  erzeugen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Abhängigkeiten installieren
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Bilder erzeugen
+        env:
+          BILD_PFAD: ${{ secrets.BILD_PFAD }}
+          TIBBER_TOKEN: ${{ secrets.TIBBER_TOKEN }}
+          GCAL_ICS_URLS: ${{ secrets.GCAL_ICS_URLS }}
+          WASTE_ICS_URL: ${{ secrets.WASTE_ICS_URL }}
+          BREITE: ${{ secrets.BREITE }}
+          LAENGE: ${{ secrets.LAENGE }}
+          ORT: ${{ vars.ORT }}
+          KUECHE_GROESSE: ${{ vars.KUECHE_GROESSE }}
+          HAUSTUER_GROESSE: ${{ vars.HAUSTUER_GROESSE }}
+          WASCHKUECHE_GROESSE: ${{ vars.WASCHKUECHE_GROESSE }}
+        run: |
+          if [ -z "$BILD_PFAD" ]; then
+            echo "::error::Secret BILD_PFAD fehlt (siehe README)."; exit 1
+          fi
+          python render.py "site/$BILD_PFAD"
+          echo "Familienkalender" > site/index.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      # GitHub schaltet Zeitpläne nach 60 Tagen ohne Commit ab. Das hält sie aktiv.
+      - name: Zeitplan aktiv halten
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/bilder.yml/enable"

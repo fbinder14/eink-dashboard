@@ -1,0 +1,31 @@
+{% import "icons.html" as ic %}<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="panel.css"><style>
+.sm{width:384px;height:184px}
+.door{display:grid;grid-template-columns:118px 1fr;grid-template-rows:1fr 40px}
+.ic{display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:2px solid #000;gap:2px}
+.ic span{font-size:14px;font-weight:800;letter-spacing:.3px}
+.tx{padding:10px 12px 6px 14px;display:flex;flex-direction:column;justify-content:center}
+.k{font-size:15px;font-weight:700}
+.m{font-size:30px;font-weight:800;line-height:1}
+.m.long{font-size:22px}
+.m2{font-size:15px;font-weight:500;line-height:1.2;margin-top:4px}
+.ft{grid-column:1/3;background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:16px;font-weight:600}
+.ft b{font-size:20px;font-weight:800}
+.ft .rb{padding:1px 8px}
+.demo{bottom:42px}
+</style></head><body>
+<div class="p sm door">
+ {% set d = waste.door %}
+ <div class="ic">
+  {{ ic.bin(red=d and d.badge != "") }}
+  {% if d and d.badge %}<span class="r">{{ d.badge }}</span>{% endif %}
+ </div>
+ <div class="tx">
+  {% if d %}<div class="k">{{ d.head }}</div><div class="m{{ ' long' if d.main|length > 12 }}">{{ d.main }}</div>
+  <div class="m2">{{ d.sub1 }}{% if d.sub2 %}<br>{{ d.sub2 }}{% endif %}</div>
+  {% else %}<div class="k">Müllabfuhr</div><div class="m">Keine Termine</div>{% endif %}
+ </div>
+ <div class="ft"><span><b>{{ wx.temp }}</b> {{ wx.kurz }}</span>{% if wx.umbrella %}<span class="rb">Schirm!</span>{% else %}<span>{{ head.time }}</span>{% endif %}</div>
+ {% if demo %}<span class="demo">DEMO</span>{% endif %}
+</div>
+</body></html>
