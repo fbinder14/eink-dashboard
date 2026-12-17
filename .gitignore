@@ -3,3 +3,5 @@ site/
 __pycache__/
 templates/_*.html
 .env
+vorschau/
+.pytest_cache/
