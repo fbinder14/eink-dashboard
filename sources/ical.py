@@ -4,6 +4,7 @@ GCAL_ICS_URLS: eine oder mehrere „Privatadressen im iCal-Format“ aus Google 
                eine pro Zeile. Optional mit Kürzel davor: "Lena|https://…".
 WASTE_ICS_URL: iCal-Adresse des Abfallkalenders der Gemeinde (oder ein Google-Kalender).
 """
+import re
 from datetime import date, datetime, time, timedelta
 
 import icalendar
@@ -51,6 +52,12 @@ def demo_calendar():
     }
 
 
+def _bday_name(title):
+    """„Geburtstag: Oma Rosi“, „Oma Rosi hat Geburtstag“, „Geburtstag von Max“ -> Name."""
+    name = re.sub(r"(?i)\b(hat\s+)?geburtstag(\s+von)?\b", " ", title)
+    return " ".join(name.split()).strip(" :-–'’")
+
+
 def fetch_calendar(max_items=6):
     urls = [u.strip() for u in env("GCAL_ICS_URLS").splitlines() if u.strip()]
     if not urls:
@@ -78,10 +85,13 @@ def fetch_calendar(max_items=6):
     for e in sorted(evs, key=lambda e: (day_of(e), not e["allday"],
                                          e["start"] if not e["allday"] else datetime.min.replace(tzinfo=TZ))):
         d = day_of(e)
+        # Mehrtägige ganztägige Termine (z. B. Urlaub, Ferien) auch an den Folgetagen zeigen
+        if e["allday"] and d < t.date() and e["end"] and e["end"] > t.date():
+            d = t.date()
         is_bday = "geburtstag" in e["title"].lower()
         if is_bday and t.date() <= d <= t.date() + timedelta(days=6):
             when = "Heute" if d == t.date() else ("Morgen" if d == t.date() + timedelta(1) else kurzdatum(d).split()[0])
-            name = e["title"].replace("Geburtstag", "").replace("geburtstag", "").strip(" :-–")
+            name = _bday_name(e["title"])
             birthdays.append(f"{when}: {name}")
             continue
         if d == t.date():

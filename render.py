@@ -60,10 +60,23 @@ def context():
     }
 
 
+def report_sources(ctx):
+    """Zeigt im Log (und in der Zusammenfassung des Actions-Laufs), welche Quelle echte Daten liefert."""
+    names = {"wx": "Wetter (BREITE/LAENGE)", "el": "Tibber (TIBBER_TOKEN)",
+             "cal": "Google Kalender (GCAL_ICS_URLS)", "waste": "Müllabfuhr (WASTE_ICS_URL)"}
+    lines = [f"- {label}: {'Demodaten (Secret fehlt oder Abruf fehlgeschlagen)' if ctx[key].get('demo') else 'echte Daten'}" for key, label in names.items()]
+    print("Datenquellen:\n" + "\n".join(lines))
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"### Datenquellen (Stand {ctx['head']['stand']} Uhr)\n" + "\n".join(lines) + "\n")
+
+
 def main(out_dir: str = "out"):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     ctx = context()
+    report_sources(ctx)
     jenv = Environment(loader=FileSystemLoader(TPL), autoescape=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(

@@ -69,21 +69,52 @@ Das Layout wird dann passend verkleinert.
 ## Am Access Point eintragen
 
 In der Weboberfläche des Access Points beim jeweiligen Schild den Inhalt **„Image URL“** wählen,
-die Bildadresse eintragen und als Intervall z. B. `30` (Minuten) setzen.
-Der Access Point holt das JPEG ab und schickt es per Funk ans Schild.
+die Bildadresse eintragen und als Intervall `-30` setzen (negativ = immer zur vollen und halben Stunde;
+`30` = alle 30 Minuten ab jetzt; Minimum 3 Minuten).
+Der Access Point holt das JPEG ab und schickt es per Funk ans Schild. Hat sich das Bild seit dem letzten
+Abruf nicht geändert, antwortet GitHub Pages mit „304“ und das Schild wird nicht neu gezeichnet (schont den Akku).
+
+Wichtig: Die Bildgröße muss **exakt** der Auflösung des Schilds entsprechen. Die Auflösung steht in der
+Weboberfläche des Access Points beim Schild (Tagtyp). Typische Werte laut OpenEPaperLink:
+
+| Schild | Tagtyp | Auflösung |
+|---|---|---|
+| Solum M3 7,5″ s/w/rot | `M3 7.5"` | 800×480 (Standard) |
+| Solum M2 7,5″ (älter) | `M2 7.4"` / `Opticon 7.5"` | 640×384 → Variable `KUECHE_GROESSE` = `640x384` |
+| 3,5″ s/w/rot (Hanshow) | `HS BWR 3.5"` | 384×184 (Standard) |
+
+Weicht ein Schild ab, die passende Variable (`KUECHE_GROESSE`, `HAUSTUER_GROESSE`, `WASCHKUECHE_GROESSE`) setzen.
 
 ## Wann wird aktualisiert?
 
-Tagsüber alle 30 Minuten, nachts einmal (siehe `.github/workflows/bilder.yml`).
-GitHub startet geplante Läufe manchmal ein paar Minuten später.
+Geplant ist tagsüber alle 30 Minuten, nachts einmal (siehe `.github/workflows/bilder.yml`).
+**In der Praxis startet GitHub geplante Läufe oft nur alle paar Stunden** (im Dezember 2026 waren es
+3 bis 5 Läufe pro Tag statt 36). Für eine verlässliche Tagesansicht deshalb einen externen Auslöser einrichten:
+
+### Verlässlich aktualisieren (empfohlen)
+
+1. GitHub → Profilbild → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+   Name `bilder-ausloeser`, Ablauf 1 Jahr, *Repository access*: **Only select repositories** → `eink-dashboard`,
+   *Permissions* → **Actions: Read and write** (sonst nichts). Token kopieren.
+2. Kostenloses Konto bei <https://cron-job.org> anlegen → **Create cronjob**:
+   - URL: `https://api.github.com/repos/<github-name>/eink-dashboard/actions/workflows/bilder.yml/dispatches`
+   - Zeitplan: alle 30 Minuten (z. B. Minute 5 und 35), nachts gern seltener
+   - *Advanced*: Methode **POST**, Header `Authorization: Bearer <Token>`, `Accept: application/vnd.github+json`,
+     Body `{"ref":"main"}`
+3. **Test run** → erwartete Antwort **204**. Unter *Actions* erscheint ein Lauf „workflow_dispatch“.
+
+Die Zeitpläne in der Workflow-Datei bleiben als Rückfallebene aktiv.
 Von Hand: **Actions → Bilder erzeugen → Run workflow**.
+
+Welche Quellen echte Daten liefern, steht nach jedem Lauf in der Zusammenfassung des Laufs („Datenquellen“).
 
 ## Lokal testen
 
 ```
-pip install -r requirements.txt
+pip install -r requirements.txt pytest
 python -m playwright install chromium
 python render.py out
+python -m pytest -q        # Tests mit nachgebauten Antworten von Tibber, Open-Meteo und iCal
 ```
 
 Mit `JETZT=2026-12-07T18:30` lässt sich eine andere Uhrzeit simulieren.

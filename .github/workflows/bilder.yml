@@ -3,27 +3,58 @@ name: Bilder erzeugen
 on:
   schedule:
     # Zeiten in UTC (deutsche Zeit = UTC+1, im Sommer +2).
-    # Tagsüber alle 30 Minuten, nachts einmal um 3 Uhr UTC.
+    # Tagsüber alle 30 Minuten, nachts einmal um 1 Uhr UTC.
+    # Achtung: GitHub startet geplante Läufe oft stark verspätet oder lässt sie aus.
+    # Für verlässliche Aktualisierung zusätzlich einen externen Auslöser einrichten (README, „Verlässlich aktualisieren“).
     - cron: "*/30 4-21 * * *"
     - cron: "0 1 * * *"
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-  actions: write
 
 concurrency:
-  group: bilder
-  cancel-in-progress: true
+  # Pull Requests laufen getrennt; auf main wartet ein neuer Lauf, statt eine laufende Veröffentlichung abzubrechen.
+  group: bilder-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  erzeugen:
+  # Pull Requests: testen und Vorschaubilder als Artefakt hochladen, nichts veröffentlichen.
+  testen:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Abhängigkeiten installieren
+        run: |
+          pip install -r requirements.txt pytest
+          python -m playwright install --with-deps chromium
+      - name: Tests
+        run: python -m pytest -q
+      - name: Vorschau mit Demodaten
+        run: python render.py vorschau
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vorschau
+          path: vorschau/*.png
+
+  erzeugen:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: write
     environment:
       name: github-pages
     steps:
@@ -43,6 +74,7 @@ jobs:
         env:
           BILD_PFAD: ${{ secrets.BILD_PFAD }}
           TIBBER_TOKEN: ${{ secrets.TIBBER_TOKEN }}
+          TIBBER_HOME: ${{ secrets.TIBBER_HOME }}
           GCAL_ICS_URLS: ${{ secrets.GCAL_ICS_URLS }}
           WASTE_ICS_URL: ${{ secrets.WASTE_ICS_URL }}
           BREITE: ${{ secrets.BREITE }}
@@ -58,17 +90,26 @@ jobs:
           python render.py "site/$BILD_PFAD"
           echo "Familienkalender" > site/index.html
 
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
+      # Die Veröffentlichung findet das gerade hochgeladene Artefakt gelegentlich noch nicht
+      # („No artifacts named github-pages were found“). Dann nach kurzer Pause ein zweiter Versuch.
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Kurz warten vor zweitem Versuch
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v5
 
       # GitHub schaltet Zeitpläne nach 60 Tagen ohne Commit ab. Das hält sie aktiv.
       - name: Zeitplan aktiv halten
-        if: github.event_name == 'schedule'
+        if: github.event_name != 'push'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
