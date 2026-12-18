@@ -18,7 +18,8 @@ JETZT = "2026-12-17T15:10"
 def feste_zeit(monkeypatch):
     monkeypatch.setenv("JETZT", JETZT)
     for name in ("TIBBER_TOKEN", "GCAL_ICS_URLS", "WASTE_ICS_URL", "BREITE", "LAENGE",
-                 "MUELL_ORT", "MUELL_GEMEINDE", "MUELL_ORTSTEIL", "MUELL_STRASSE", "MUELL_HAUSNR", "MUELL_DIENST"):
+                 "MUELL_ORT", "MUELL_GEMEINDE", "MUELL_ORTSTEIL", "MUELL_STRASSE", "MUELL_HAUSNR", "MUELL_DIENST",
+                 "MUELL_IGNORIEREN"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -198,7 +199,10 @@ def test_muell_ctrace(monkeypatch):
     for k, v in {"MUELL_ORT": "Musterort", "MUELL_STRASSE": "Hauptstraße", "MUELL_HAUSNR": "1"}.items():
         monkeypatch.setenv(k, v)
     aufrufe = []
-    ics = ("\ufeff" + MUELL.replace("Papiertonne", "Abfuhr: Papiertonne")).encode("utf-8")
+    ics = ("\ufeff" + MUELL.replace("Papiertonne", "Abfuhr: Papiertonne").replace(
+        "END:VCALENDAR", "BEGIN:VEVENT\nUID:b2\nDTSTART;VALUE=DATE:20261219\nSUMMARY:Abfuhr: Restmüll Container\n"
+                         "END:VEVENT\nEND:VCALENDAR")
+        .replace("SUMMARY:Gelber Sack", "SUMMARY:Abfuhr: Wertstofftonne / Gelber Container")).encode("utf-8")
 
     def get(self, url, params=None, allow_redirects=True, timeout=None):
         aufrufe.append((url, params))
@@ -210,8 +214,10 @@ def test_muell_ctrace(monkeypatch):
     d = ical.fetch_waste()
     assert aufrufe[1][0] == "https://web.c-trace.de/augsburglandkreis/(S(abc123))/abfallkalender/cal"
     assert aufrufe[1][1]["Gemeinde"] == "Musterort" and aufrufe[1][1]["Hausnr"] == "1"
+    assert [a[1]["Jahr"] for a in aufrufe[1:]] == [2026, 2027]  # im Dezember auch das Folgejahr
     assert d["demo"] is False
-    assert [b["n"] for b in d["bins"]] == ["Papier", "Restmüll", "Gelber Sack"]
+    # Restmüll-Container am 19.12. wird ignoriert, die Tonne am 22.12. zählt
+    assert [(b["n"], b["date"].day) for b in d["bins"]] == [("Papier", 18), ("Restmüll", 22), ("Gelber Sack", 29)]
 
 
 def test_muell_ctrace_falsche_adresse(monkeypatch):
