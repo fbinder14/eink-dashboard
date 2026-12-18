@@ -105,7 +105,28 @@ Weicht ein Schild ab, die passende Variable (`KUECHE_GROESSE`, `HAUSTUER_GROESSE
 
 ## Wann wird aktualisiert?
 
-Geplant ist tagsüber alle 30 Minuten, nachts einmal (siehe `.github/workflows/bilder.yml`).
+Geplant ist tagsüber alle 30 Minuten (siehe `.github/workflows/bilder.yml`).
+
+### Nur bei echten Änderungen
+
+Die Bilder enthalten bewusst keine Uhrzeit. So ist ein Bild nur dann anders, wenn sich der Inhalt ändert
+(Termin vorbei, neuer Strompreis, anderes Wetter). Der Lauf vergleicht die neuen Bilder mit den veröffentlichten
+und veröffentlicht nur, wenn sich mindestens eins geändert hat. Zusätzlich prüft der Access Point selbst, ob das
+Bild für ein Schild gleich geblieben ist, und schickt es dann nicht noch einmal. Das schont die Batterien.
+
+### Nachtruhe
+
+Zwischen **22 und 6 Uhr** (deutsche Zeit) werden keine neuen Bilder veröffentlicht. Läufe in dieser Zeit
+(Zeitplan, cron-job.org) enden sofort, die Bilder auf GitHub Pages bleiben gleich, der Access Point bekommt
+„304“ und kein Schild zeichnet neu. Der erste Lauf ab 6 Uhr bringt wieder aktuelle Bilder.
+
+- Zeitfenster ändern: *Settings → Secrets and variables → Actions → Variables* → `NACHTRUHE_VON` und
+  `NACHTRUHE_BIS` (volle Stunden, z. B. `21` und `7`). Gleicher Wert bei beiden schaltet die Nachtruhe aus.
+- Nachts trotzdem aktualisieren: *Actions → Bilder erzeugen → Run workflow* → Haken bei
+  „Auch während der Nachtruhe neue Bilder veröffentlichen“.
+- Noch mehr Batterie sparen: In der Weboberfläche des Access Points unter **AP config** bei
+  **„No updates between“** dieselben Uhrzeiten eintragen (und die Zeitzone prüfen). Dann fragen die
+  Schilder nachts gar nicht erst nach, sondern schlafen bis zum Morgen.
 **In der Praxis startet GitHub geplante Läufe oft nur alle paar Stunden** (im Dezember 2026 waren es
 3 bis 5 Läufe pro Tag statt 36). Für eine verlässliche Tagesansicht deshalb einen externen Auslöser einrichten:
 
@@ -116,7 +137,7 @@ Geplant ist tagsüber alle 30 Minuten, nachts einmal (siehe `.github/workflows/b
    *Permissions* → **Actions: Read and write** (sonst nichts). Token kopieren.
 2. Kostenloses Konto bei <https://cron-job.org> anlegen → **Create cronjob**:
    - URL: `https://api.github.com/repos/<github-name>/eink-dashboard/actions/workflows/bilder.yml/dispatches`
-   - Zeitplan: alle 30 Minuten (z. B. Minute 5 und 35), nachts gern seltener
+   - Zeitplan: alle 30 Minuten (z. B. Minute 5 und 35); nachts darf er weiterlaufen, die Nachtruhe greift trotzdem
    - *Advanced*: Methode **POST**, Header `Authorization: Bearer <Token>`, `Accept: application/vnd.github+json`,
      Body `{"ref":"main"}`
 3. **Test run** → erwartete Antwort **204**. Unter *Actions* erscheint ein Lauf „workflow_dispatch“.

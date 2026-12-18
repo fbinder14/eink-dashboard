@@ -3,12 +3,16 @@ name: Bilder erzeugen
 on:
   schedule:
     # Zeiten in UTC (deutsche Zeit = UTC+1, im Sommer +2).
-    # Tagsüber alle 30 Minuten, nachts einmal um 1 Uhr UTC.
+    # Tagsüber alle 30 Minuten. Nachts ruht alles (Nachtruhe, siehe Schritt „Nachtruhe prüfen“).
     # Achtung: GitHub startet geplante Läufe oft stark verspätet oder lässt sie aus.
     # Für verlässliche Aktualisierung zusätzlich einen externen Auslöser einrichten (README, „Verlässlich aktualisieren“).
     - cron: "*/30 4-21 * * *"
-    - cron: "0 1 * * *"
   workflow_dispatch:
+    inputs:
+      trotz_nachtruhe:
+        description: "Auch während der Nachtruhe neue Bilder veröffentlichen"
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -58,19 +62,51 @@ jobs:
     environment:
       name: github-pages
     steps:
+      # Nachtruhe: In diesem Zeitfenster (deutsche Zeit) wird nichts neu veröffentlicht.
+      # Die Bilder auf GitHub Pages bleiben unverändert, der Access Point bekommt „304“
+      # und die Schilder zeichnen nicht neu. Einstellbar über die Variablen
+      # NACHTRUHE_VON / NACHTRUHE_BIS (volle Stunden, Standard 22 und 6; gleicher Wert = aus).
+      - name: Nachtruhe prüfen
+        id: ruhe
+        env:
+          VON: ${{ vars.NACHTRUHE_VON || '22' }}
+          BIS: ${{ vars.NACHTRUHE_BIS || '6' }}
+          ERZWINGEN: ${{ inputs.trotz_nachtruhe || false }}
+        run: |
+          stunde=$(TZ=Europe/Berlin date +%-H)
+          von=$((10#$VON)); bis=$((10#$BIS))
+          if [ "$von" -lt "$bis" ]; then
+            [ "$stunde" -ge "$von" ] && [ "$stunde" -lt "$bis" ] && ruhe=true || ruhe=false
+          elif [ "$von" -gt "$bis" ]; then
+            [ "$stunde" -ge "$von" ] || [ "$stunde" -lt "$bis" ] && ruhe=true || ruhe=false
+          else
+            ruhe=false
+          fi
+          if [ "$ruhe" = true ] && [ "$ERZWINGEN" = true ]; then
+            echo "Nachtruhe, aber von Hand erzwungen."; ruhe=false
+          fi
+          echo "ruhe=$ruhe" >> "$GITHUB_OUTPUT"
+          if [ "$ruhe" = true ]; then
+            echo "Nachtruhe ($VON bis $BIS Uhr, jetzt $(TZ=Europe/Berlin date +%H:%M)): keine neuen Bilder." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/checkout@v5
+        if: steps.ruhe.outputs.ruhe != 'true'
 
       - uses: actions/setup-python@v6
+        if: steps.ruhe.outputs.ruhe != 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Abhängigkeiten installieren
+        if: steps.ruhe.outputs.ruhe != 'true'
         run: |
           pip install -r requirements.txt
           python -m playwright install --with-deps chromium
 
       - name: Bilder erzeugen
+        if: steps.ruhe.outputs.ruhe != 'true'
         env:
           BILD_PFAD: ${{ secrets.BILD_PFAD }}
           TIBBER_TOKEN: ${{ secrets.TIBBER_TOKEN }}
@@ -97,14 +133,41 @@ jobs:
           python render.py "site/$BILD_PFAD"
           echo "Familienkalender" > site/index.html
 
-      - uses: actions/configure-pages@v6
+      - id: pages
+        uses: actions/configure-pages@v6
+        if: steps.ruhe.outputs.ruhe != 'true'
+
+      # Nur veröffentlichen, wenn sich mindestens ein Bild wirklich geändert hat.
+      # Sonst bleibt alles, wie es ist, und der Access Point bekommt „304“.
+      - name: Geändert?
+        id: neu
+        if: steps.ruhe.outputs.ruhe != 'true'
+        env:
+          BILD_PFAD: ${{ secrets.BILD_PFAD }}
+          BASIS: ${{ steps.pages.outputs.base_url }}
+        run: |
+          geaendert=false
+          for f in site/"$BILD_PFAD"/*.jpg; do
+            name=$(basename "$f")
+            if curl -sfL --retry 2 -o alt.jpg "$BASIS/$BILD_PFAD/$name" && cmp -s alt.jpg "$f"; then
+              echo "$name: unverändert"
+            else
+              echo "$name: geändert"; geaendert=true
+            fi
+          done
+          rm -f alt.jpg
+          echo "geaendert=$geaendert" >> "$GITHUB_OUTPUT"
+          [ "$geaendert" = true ] || echo "Alle Bilder unverändert: nichts veröffentlicht." | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-pages-artifact@v5
+        if: steps.neu.outputs.geaendert == 'true'
         with:
           path: site
 
       # Die Veröffentlichung findet das gerade hochgeladene Artefakt gelegentlich noch nicht
       # („No artifacts named github-pages were found“). Dann nach kurzer Pause ein zweiter Versuch.
       - id: deploy
+        if: steps.neu.outputs.geaendert == 'true'
         uses: actions/deploy-pages@v5
         continue-on-error: true
       - name: Kurz warten vor zweitem Versuch

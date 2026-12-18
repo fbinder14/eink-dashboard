@@ -13,7 +13,7 @@
 .demo{top:30px;bottom:auto}
 </style></head><body>
 <div class="p sm wash">
- <div class="top">Strom jetzt {{ el.now }} ct <span>{{ el.level }} · Stand {{ head.time }}</span></div>
+ <div class="top">Strom jetzt {{ el.now }} ct <span>{{ el.level }}</span></div>
  <div class="rec">{{ ic.washer() }}
   <div><div class="q">Waschen, Trockner, E-Auto?</div><div class="a{{ ' r' if el.rec != 'Jetzt ist gut' }}">{{ el.rec }}</div><div class="q s">{{ el.rec_sub }}</div></div>
  </div>

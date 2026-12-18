@@ -25,6 +25,9 @@ from .util import TZ, env, kurzdatum, now
 def _load(url):
     r = requests.get(url, timeout=30)
     r.raise_for_status()
+    if not r.content.lstrip().startswith(b"BEGIN:VCALENDAR"):
+        raise ValueError("keine iCal-Datei, sondern eine Webseite. Falscher Link? Gebraucht wird die "
+                         "„Privatadresse im iCal-Format“ (endet auf basic.ics)")
     return icalendar.Calendar.from_ical(r.content)
 
 
@@ -129,15 +132,27 @@ def fetch_calendar(max_items=6):
         return demo_calendar()
     t = now()
     day0 = datetime.combine(t.date(), time.min, TZ)
-    evs = []
-    try:
-        for line in urls:
-            who, url = (line.split("|", 1) if "|" in line and not line.startswith("http") else ("", line))
+    evs, ok = [], 0
+    for nr, line in enumerate(urls, 1):
+        who, url = (line.split("|", 1) if "|" in line and not line.startswith("http") else ("", line))
+        url = url.strip()
+        # Adresse nicht ausgeben (geheim), nur Hinweise zur Form
+        hinweis = "" if url.endswith(".ics") else " (Adresse endet nicht auf .ics)"
+        try:
             for e in _events(_load(url), day0, day0 + timedelta(days=8)):
                 e["who"] = who.strip()
                 evs.append(e)
-    except Exception as e:  # noqa: BLE001
-        print("Kalender: Abruf fehlgeschlagen, nutze Demodaten:", e)
+            ok += 1
+        except Exception as e:  # noqa: BLE001
+            # Die Adresse ist geheim: Fehlertexte von requests enthalten sie, darum nur Art und Statuscode
+            if isinstance(e, requests.RequestException):
+                code = getattr(e.response, "status_code", None)
+                text = f"HTTP {code}" if code else "keine Verbindung"
+            else:
+                text = str(e)[:200]
+            print(f"Kalender Zeile {nr}{hinweis}: Abruf fehlgeschlagen: {type(e).__name__}: {text}")
+    if not ok:
+        print("Kalender: kein Kalender lesbar, nutze Demodaten")
         return demo_calendar()
 
     def label(e):
