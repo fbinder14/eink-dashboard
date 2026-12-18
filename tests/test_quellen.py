@@ -17,7 +17,8 @@ JETZT = "2026-12-17T15:10"
 @pytest.fixture(autouse=True)
 def feste_zeit(monkeypatch):
     monkeypatch.setenv("JETZT", JETZT)
-    for name in ("TIBBER_TOKEN", "GCAL_ICS_URLS", "WASTE_ICS_URL", "BREITE", "LAENGE"):
+    for name in ("TIBBER_TOKEN", "GCAL_ICS_URLS", "WASTE_ICS_URL", "BREITE", "LAENGE",
+                 "MUELL_ORT", "MUELL_GEMEINDE", "MUELL_ORTSTEIL", "MUELL_STRASSE", "MUELL_HAUSNR", "MUELL_DIENST"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -182,6 +183,43 @@ def test_muell(monkeypatch):
     assert d["demo"] is False
     assert d["door"]["badge"] == "HEUTE ABEND" and d["door"]["main"] == "Papier"
     assert [b["n"] for b in d["bins"]] == ["Papier", "Restmüll", "Gelber Sack"]
+
+
+class CTraceAntwort:
+    def __init__(self, status=200, headers=None, content=b""):
+        self.status_code, self.headers, self.content = status, headers or {}, content
+
+    def raise_for_status(self):
+        pass
+
+
+def test_muell_ctrace(monkeypatch):
+    """Sitzung aus der Weiterleitung lesen und mit ihr den iCal-Export holen."""
+    for k, v in {"MUELL_ORT": "Musterort", "MUELL_STRASSE": "Hauptstraße", "MUELL_HAUSNR": "1"}.items():
+        monkeypatch.setenv(k, v)
+    aufrufe = []
+    ics = ("\ufeff" + MUELL.replace("Papiertonne", "Abfuhr: Papiertonne")).encode("utf-8")
+
+    def get(self, url, params=None, allow_redirects=True, timeout=None):
+        aufrufe.append((url, params))
+        if url.endswith("/Abfallkalender"):
+            return CTraceAntwort(302, {"location": "/augsburglandkreis/(S(abc123))/Abfallkalender"})
+        return CTraceAntwort(content=ics)
+
+    monkeypatch.setattr(ical.requests.Session, "get", get)
+    d = ical.fetch_waste()
+    assert aufrufe[1][0] == "https://web.c-trace.de/augsburglandkreis/(S(abc123))/abfallkalender/cal"
+    assert aufrufe[1][1]["Gemeinde"] == "Musterort" and aufrufe[1][1]["Hausnr"] == "1"
+    assert d["demo"] is False
+    assert [b["n"] for b in d["bins"]] == ["Papier", "Restmüll", "Gelber Sack"]
+
+
+def test_muell_ctrace_falsche_adresse(monkeypatch):
+    for k, v in {"MUELL_ORT": "X", "MUELL_STRASSE": "Y", "MUELL_HAUSNR": "1"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(ical.requests.Session, "get",
+                        lambda self, url, **kw: CTraceAntwort(content=b"<html>Fehler</html>"))
+    assert ical.fetch_waste()["demo"] is True
 
 
 # ------------------------------------------------------------------ Bildformat

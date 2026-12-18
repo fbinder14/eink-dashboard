@@ -63,7 +63,7 @@ def context():
 def report_sources(ctx):
     """Zeigt im Log (und in der Zusammenfassung des Actions-Laufs), welche Quelle echte Daten liefert."""
     names = {"wx": "Wetter (BREITE/LAENGE)", "el": "Tibber (TIBBER_TOKEN)",
-             "cal": "Google Kalender (GCAL_ICS_URLS)", "waste": "Müllabfuhr (WASTE_ICS_URL)"}
+             "cal": "Google Kalender (GCAL_ICS_URLS)", "waste": "Müllabfuhr (MUELL_… oder WASTE_ICS_URL)"}
     lines = [f"- {label}: {'Demodaten (Secret fehlt oder Abruf fehlgeschlagen)' if ctx[key].get('demo') else 'echte Daten'}" for key, label in names.items()]
     print("Datenquellen:\n" + "\n".join(lines))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

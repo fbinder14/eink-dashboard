@@ -77,6 +77,12 @@ jobs:
           TIBBER_HOME: ${{ secrets.TIBBER_HOME }}
           GCAL_ICS_URLS: ${{ secrets.GCAL_ICS_URLS }}
           WASTE_ICS_URL: ${{ secrets.WASTE_ICS_URL }}
+          MUELL_ORT: ${{ secrets.MUELL_ORT }}
+          MUELL_GEMEINDE: ${{ secrets.MUELL_GEMEINDE }}
+          MUELL_ORTSTEIL: ${{ secrets.MUELL_ORTSTEIL }}
+          MUELL_STRASSE: ${{ secrets.MUELL_STRASSE }}
+          MUELL_HAUSNR: ${{ secrets.MUELL_HAUSNR }}
+          MUELL_DIENST: ${{ vars.MUELL_DIENST }}
           BREITE: ${{ secrets.BREITE }}
           LAENGE: ${{ secrets.LAENGE }}
           ORT: ${{ vars.ORT }}

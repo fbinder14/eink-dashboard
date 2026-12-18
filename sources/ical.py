@@ -3,6 +3,13 @@
 GCAL_ICS_URLS: eine oder mehrere „Privatadressen im iCal-Format“ aus Google Kalender,
                eine pro Zeile. Optional mit Kürzel davor: "Lena|https://…".
 WASTE_ICS_URL: iCal-Adresse des Abfallkalenders der Gemeinde (oder ein Google-Kalender).
+
+Abfallkalender im System „C-Trace“ (z. B. AWB Landkreis Augsburg) haben keine feste iCal-Adresse:
+der exportierte Link enthält eine Sitzungskennung, die abläuft. Dafür stattdessen setzen:
+MUELL_ORT, MUELL_STRASSE, MUELL_HAUSNR  (Pflicht)
+MUELL_GEMEINDE, MUELL_ORTSTEIL          (optional, Gemeinde = Ort, falls leer)
+MUELL_DIENST                            (optional, Standard „augsburglandkreis“)
+Jeder Lauf holt sich dann eine neue Sitzung und lädt den Kalender frisch.
 """
 import re
 from datetime import date, datetime, time, timedelta
@@ -18,6 +25,38 @@ def _load(url):
     r = requests.get(url, timeout=30)
     r.raise_for_status()
     return icalendar.Calendar.from_ical(r.content)
+
+
+CTRACE_BASE = "https://web.c-trace.de"
+
+
+def ctrace_params():
+    """Adresse für C-Trace aus den Secrets, oder None, wenn nicht vollständig gesetzt."""
+    ort, strasse, nr = env("MUELL_ORT"), env("MUELL_STRASSE"), env("MUELL_HAUSNR")
+    if not (ort and strasse and nr):
+        return None
+    p = {"Ort": ort, "Gemeinde": env("MUELL_GEMEINDE") or ort, "Strasse": strasse, "Hausnr": nr,
+         "Abfall": "|".join(str(i) for i in range(300))}  # alle Abfallarten
+    if env("MUELL_ORTSTEIL"):
+        p["Ortsteil"] = env("MUELL_ORTSTEIL")
+    return p
+
+
+def _load_ctrace(params):
+    """Neue Sitzung holen (Weiterleitung auf …/(S(xyz))/…) und damit den iCal-Export laden."""
+    dienst = env("MUELL_DIENST") or "augsburglandkreis"
+    s = requests.Session()
+    r = s.get(f"{CTRACE_BASE}/{dienst}/Abfallkalender", allow_redirects=False, timeout=30)
+    m = re.search(r"\(S\([^)]+\)\)", r.headers.get("location", ""))
+    sitzung = f"/{m.group(0)}" if m else ""
+    r = s.get(f"{CTRACE_BASE}/{dienst}{sitzung}/abfallkalender/cal", params=params, timeout=30)
+    r.raise_for_status()
+    if b"BEGIN:VCALENDAR" not in r.content[:200]:
+        raise ValueError("C-Trace lieferte keinen Kalender (Ort, Straße oder Hausnummer prüfen)")
+    cal = icalendar.Calendar.from_ical(r.content.decode("utf-8-sig"))
+    if not cal.walk("VEVENT"):
+        raise ValueError("C-Trace lieferte keine Termine (Ort, Straße oder Hausnummer prüfen)")
+    return cal
 
 
 def _events(cal, start, end):
@@ -190,13 +229,14 @@ def demo_waste():
 
 
 def fetch_waste():
-    url = env("WASTE_ICS_URL")
-    if not url:
+    url, ctrace = env("WASTE_ICS_URL"), ctrace_params()
+    if not url and not ctrace:
         return demo_waste()
     t = now()
     day0 = datetime.combine(t.date(), time.min, TZ)
     try:
-        evs = _events(_load(url), day0, day0 + timedelta(days=45))
+        cal = _load(url) if url else _load_ctrace(ctrace)
+        evs = _events(cal, day0, day0 + timedelta(days=45))
     except Exception as e:  # noqa: BLE001
         print("Müll: Abruf fehlgeschlagen, nutze Demodaten:", e)
         return demo_waste()

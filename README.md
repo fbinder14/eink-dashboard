@@ -58,6 +58,21 @@ Secret `TIBBER_TOKEN`. Bei mehreren Häusern optional Secret `TIBBER_HOME` (0, 1
 
 Die meisten Gemeinden bzw. Abfallwirtschaftsbetriebe bieten den Abfuhrkalender als iCal-Abo an
 (Stichwort „ICS“, „Kalender abonnieren“). Secret `WASTE_ICS_URL` mit dieser Adresse.
+
+**Abfallkalender mit C-Trace** (z. B. AWB Landkreis Augsburg): Dort gibt es keinen dauerhaften
+iCal-Link, der exportierte Link läuft nach kurzer Zeit ab. Statt `WASTE_ICS_URL` diese Secrets setzen,
+genau so geschrieben wie im Abfuhrkalender auf der Website:
+
+| Secret | Beispiel | Pflicht |
+|---|---|---|
+| `MUELL_ORT` | `Königsbrunn` | ja |
+| `MUELL_STRASSE` | `Marktplatz` | ja |
+| `MUELL_HAUSNR` | `7` | ja |
+| `MUELL_GEMEINDE` | (nur falls abweichend vom Ort) | nein |
+| `MUELL_ORTSTEIL` | (nur falls der Kalender danach fragt) | nein |
+
+Anderer C-Trace-Betrieb als Landkreis Augsburg: Variable `MUELL_DIENST` (z. B. `bremenabfallkalender`).
+Ist `WASTE_ICS_URL` gesetzt, hat sie Vorrang.
 Erkannt werden Papier, Gelber Sack/Wertstoff, Restmüll und Bio anhand des Termintitels.
 Ab 12 Uhr am Vortag steht auf der Haustür „HEUTE ABEND“ in Rot.
 
