@@ -25,7 +25,7 @@
   <div class="m2">{{ d.sub1 }}{% if d.sub2 %}<br>{{ d.sub2 }}{% endif %}</div>
   {% else %}<div class="k">Müllabfuhr</div><div class="m">Keine Termine</div>{% endif %}
  </div>
- <div class="ft"><span><b>{{ wx.temp }}</b> {{ wx.kurz }}</span>{% if wx.umbrella %}<span class="rb">Schirm!</span>{% else %}<span>{{ head.time }}</span>{% endif %}</div>
+ <div class="ft"><span><b>{{ wx.temp }}</b> {{ wx.kurz }}</span>{% if wx.umbrella %}<span class="rb">Schirm!</span>{% else %}<span>{{ head.tag }}</span>{% endif %}</div>
  {% if demo %}<span class="demo">DEMO</span>{% endif %}
 </div>
 </body></html>

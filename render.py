@@ -53,7 +53,10 @@ def context():
         "head": {
             "weekday": WOCHENTAGE[t.weekday()],
             "date": f"{t.day}. {MONATE[t.month - 1]} {t.year}",
-            "kw": t.isocalendar().week, "stand": t.strftime("%H:%M"), "time": t.strftime("%H:%M"),
+            "kw": t.isocalendar().week, "tag": f"{WOCHENTAGE[t.weekday()][:2]} {t.day}.{t.month}.",
+            # Nur für das Protokoll, nicht im Bild: Eine Uhrzeit im Bild würde jedes Bild bei jedem
+            # Lauf verändern, und der Access Point müsste jedes Schild neu zeichnen.
+            "stand": t.strftime("%H:%M"),
         },
         "wx": wx, "el": el, "cal": cal, "waste": waste,
         "demo": any(x.get("demo") for x in (wx, el, cal, waste)) and not env("DEMO_HINWEIS_AUS"),

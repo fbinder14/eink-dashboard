@@ -107,6 +107,13 @@ Weicht ein Schild ab, die passende Variable (`KUECHE_GROESSE`, `HAUSTUER_GROESSE
 
 Geplant ist tagsüber alle 30 Minuten (siehe `.github/workflows/bilder.yml`).
 
+### Nur bei echten Änderungen
+
+Die Bilder enthalten bewusst keine Uhrzeit. So ist ein Bild nur dann anders, wenn sich der Inhalt ändert
+(Termin vorbei, neuer Strompreis, anderes Wetter). Der Lauf vergleicht die neuen Bilder mit den veröffentlichten
+und veröffentlicht nur, wenn sich mindestens eins geändert hat. Zusätzlich prüft der Access Point selbst, ob das
+Bild für ein Schild gleich geblieben ist, und schickt es dann nicht noch einmal. Das schont die Batterien.
+
 ### Nachtruhe
 
 Zwischen **22 und 6 Uhr** (deutsche Zeit) werden keine neuen Bilder veröffentlicht. Läufe in dieser Zeit

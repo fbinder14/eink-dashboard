@@ -133,17 +133,41 @@ jobs:
           python render.py "site/$BILD_PFAD"
           echo "Familienkalender" > site/index.html
 
-      - uses: actions/configure-pages@v6
+      - id: pages
+        uses: actions/configure-pages@v6
         if: steps.ruhe.outputs.ruhe != 'true'
+
+      # Nur veröffentlichen, wenn sich mindestens ein Bild wirklich geändert hat.
+      # Sonst bleibt alles, wie es ist, und der Access Point bekommt „304“.
+      - name: Geändert?
+        id: neu
+        if: steps.ruhe.outputs.ruhe != 'true'
+        env:
+          BILD_PFAD: ${{ secrets.BILD_PFAD }}
+          BASIS: ${{ steps.pages.outputs.base_url }}
+        run: |
+          geaendert=false
+          for f in site/"$BILD_PFAD"/*.jpg; do
+            name=$(basename "$f")
+            if curl -sfL --retry 2 -o alt.jpg "$BASIS/$BILD_PFAD/$name" && cmp -s alt.jpg "$f"; then
+              echo "$name: unverändert"
+            else
+              echo "$name: geändert"; geaendert=true
+            fi
+          done
+          rm -f alt.jpg
+          echo "geaendert=$geaendert" >> "$GITHUB_OUTPUT"
+          [ "$geaendert" = true ] || echo "Alle Bilder unverändert: nichts veröffentlicht." | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-pages-artifact@v5
-        if: steps.ruhe.outputs.ruhe != 'true'
+        if: steps.neu.outputs.geaendert == 'true'
         with:
           path: site
 
       # Die Veröffentlichung findet das gerade hochgeladene Artefakt gelegentlich noch nicht
       # („No artifacts named github-pages were found“). Dann nach kurzer Pause ein zweiter Versuch.
       - id: deploy
-        if: steps.ruhe.outputs.ruhe != 'true'
+        if: steps.neu.outputs.geaendert == 'true'
         uses: actions/deploy-pages@v5
         continue-on-error: true
       - name: Kurz warten vor zweitem Versuch
