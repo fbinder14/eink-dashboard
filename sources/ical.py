@@ -9,6 +9,7 @@ der exportierte Link enthält eine Sitzungskennung, die abläuft. Dafür stattde
 MUELL_ORT, MUELL_STRASSE, MUELL_HAUSNR  (Pflicht)
 MUELL_GEMEINDE, MUELL_ORTSTEIL          (optional, Gemeinde = Ort, falls leer)
 MUELL_DIENST                            (optional, Standard „augsburglandkreis“)
+MUELL_IGNORIEREN                        (optional, Standard „container,vereine“)
 Jeder Lauf holt sich dann eine neue Sitzung und lädt den Kalender frisch.
 """
 import re
@@ -43,20 +44,45 @@ def ctrace_params():
 
 
 def _load_ctrace(params):
-    """Neue Sitzung holen (Weiterleitung auf …/(S(xyz))/…) und damit den iCal-Export laden."""
+    """Neue Sitzung holen (Weiterleitung auf …/(S(xyz))/…) und damit den iCal-Export laden.
+
+    C-Trace liefert pro Abruf nur ein Kalenderjahr. Gegen Jahresende wird das Folgejahr
+    zusätzlich geholt, sofern es schon veröffentlicht ist. Ergebnis: Liste von Kalendern.
+    """
     dienst = env("MUELL_DIENST") or "augsburglandkreis"
     s = requests.Session()
     r = s.get(f"{CTRACE_BASE}/{dienst}/Abfallkalender", allow_redirects=False, timeout=30)
     m = re.search(r"\(S\([^)]+\)\)", r.headers.get("location", ""))
     sitzung = f"/{m.group(0)}" if m else ""
-    r = s.get(f"{CTRACE_BASE}/{dienst}{sitzung}/abfallkalender/cal", params=params, timeout=30)
-    r.raise_for_status()
-    if b"BEGIN:VCALENDAR" not in r.content[:200]:
-        raise ValueError("C-Trace lieferte keinen Kalender (Ort, Straße oder Hausnummer prüfen)")
-    cal = icalendar.Calendar.from_ical(r.content.decode("utf-8-sig"))
-    if not cal.walk("VEVENT"):
-        raise ValueError("C-Trace lieferte keine Termine (Ort, Straße oder Hausnummer prüfen)")
-    return cal
+
+    def jahr(j):
+        r = s.get(f"{CTRACE_BASE}/{dienst}{sitzung}/abfallkalender/cal", params={**params, "Jahr": j}, timeout=30)
+        r.raise_for_status()
+        if b"BEGIN:VCALENDAR" not in r.content[:200]:
+            raise ValueError("C-Trace lieferte keinen Kalender (Ort, Straße oder Hausnummer prüfen)")
+        cal = icalendar.Calendar.from_ical(r.content.decode("utf-8-sig"))
+        if not cal.walk("VEVENT"):
+            raise ValueError(f"C-Trace lieferte keine Termine für {j} (Ort, Straße oder Hausnummer prüfen)")
+        return cal
+
+    t = now()
+    cals = [jahr(t.year)]
+    if t.month >= 11:
+        try:
+            cals.append(jahr(t.year + 1))
+        except Exception as e:  # noqa: BLE001
+            print(f"Müll: Kalender {t.year + 1} noch nicht verfügbar:", e)
+    return cals
+
+
+def _ignoriert(title):
+    """Termine für Container, Vereinssammlungen o. Ä. auslassen (Variable MUELL_IGNORIEREN).
+
+    Ein Titel, der zusätzlich „tonne“ oder „sack“ enthält, bleibt (z. B. „Wertstofftonne / Gelber Container“).
+    """
+    worte = [w.strip().lower() for w in (env("MUELL_IGNORIEREN") or "container,vereine").split(",") if w.strip()]
+    low = title.lower()
+    return any(w in low for w in worte) and not ("tonne" in low or "sack" in low)
 
 
 def _events(cal, start, end):
@@ -235,13 +261,15 @@ def fetch_waste():
     t = now()
     day0 = datetime.combine(t.date(), time.min, TZ)
     try:
-        cal = _load(url) if url else _load_ctrace(ctrace)
-        evs = _events(cal, day0, day0 + timedelta(days=45))
+        cals = [_load(url)] if url else _load_ctrace(ctrace)
+        evs = [e for cal in cals for e in _events(cal, day0, day0 + timedelta(days=45))]
     except Exception as e:  # noqa: BLE001
         print("Müll: Abruf fehlgeschlagen, nutze Demodaten:", e)
         return demo_waste()
     pickups = []
     for e in evs:
+        if _ignoriert(e["title"]):
+            continue
         name = _bin_name(e["title"])
         if name:
             d = e["start"] if e["allday"] else e["start"].date()

@@ -83,6 +83,7 @@ jobs:
           MUELL_STRASSE: ${{ secrets.MUELL_STRASSE }}
           MUELL_HAUSNR: ${{ secrets.MUELL_HAUSNR }}
           MUELL_DIENST: ${{ vars.MUELL_DIENST }}
+          MUELL_IGNORIEREN: ${{ vars.MUELL_IGNORIEREN }}
           BREITE: ${{ secrets.BREITE }}
           LAENGE: ${{ secrets.LAENGE }}
           ORT: ${{ vars.ORT }}

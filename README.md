@@ -71,6 +71,9 @@ genau so geschrieben wie im Abfuhrkalender auf der Website:
 | `MUELL_GEMEINDE` | (nur falls abweichend vom Ort) | nein |
 | `MUELL_ORTSTEIL` | (nur falls der Kalender danach fragt) | nein |
 
+Termine für Container (Mehrfamilienhäuser) und Vereinssammlungen werden ausgelassen.
+Wer Container statt Tonnen hat: Variable `MUELL_IGNORIEREN` z. B. auf `tonne 2w,vereine` setzen
+(kommagetrennte Wortteile; leer = Standard `container,vereine`).
 Anderer C-Trace-Betrieb als Landkreis Augsburg: Variable `MUELL_DIENST` (z. B. `bremenabfallkalender`).
 Ist `WASTE_ICS_URL` gesetzt, hat sie Vorrang.
 Erkannt werden Papier, Gelber Sack/Wertstoff, Restmüll und Bio anhand des Termintitels.
