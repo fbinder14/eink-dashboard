@@ -126,6 +126,20 @@ jobs:
           KUECHE_GROESSE: ${{ vars.KUECHE_GROESSE }}
           HAUSTUER_GROESSE: ${{ vars.HAUSTUER_GROESSE }}
           WASCHKUECHE_GROESSE: ${{ vars.WASCHKUECHE_GROESSE }}
+          # Haustür: Schulweg-Modus mit Straßenbahn (alles optional, siehe README)
+          SCHULWEG_VON: ${{ vars.SCHULWEG_VON }}
+          SCHULWEG_BIS: ${{ vars.SCHULWEG_BIS }}
+          ABEND_AB: ${{ vars.ABEND_AB }}
+          SCHULFREI: ${{ vars.SCHULFREI }}
+          TRAM_HALTESTELLE: ${{ vars.TRAM_HALTESTELLE }}
+          TRAM_HALT_ID: ${{ vars.TRAM_HALT_ID }}
+          TRAM_LINIE: ${{ vars.TRAM_LINIE }}
+          TRAM_RICHTUNG: ${{ vars.TRAM_RICHTUNG }}
+          TRAM_ZIEL: ${{ vars.TRAM_ZIEL }}
+          TRAM_FUSSWEG: ${{ vars.TRAM_FUSSWEG }}
+          TRAM_EFA: ${{ vars.TRAM_EFA }}
+          MUETZE_AB: ${{ vars.MUETZE_AB }}
+          HANDSCHUHE_AB: ${{ vars.HANDSCHUHE_AB }}
         run: |
           if [ -z "$BILD_PFAD" ]; then
             echo "::error::Secret BILD_PFAD fehlt (siehe README)."; exit 1

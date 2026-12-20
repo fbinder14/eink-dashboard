@@ -12,7 +12,7 @@ from jinja2 import Environment, FileSystemLoader
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from sources import ical, tibber, weather
+from sources import ical, schultag, tibber, tram, weather
 from sources.util import MONATE, WOCHENTAGE, env, now
 
 ROOT = Path(__file__).resolve().parent
@@ -46,10 +46,38 @@ def to_three_colors(img: Image.Image) -> Image.Image:
     return img
 
 
+def _uhrzeit(text, std):
+    try:
+        h, m = (int(x) for x in (text or std).split(":"))
+        return h * 60 + m
+    except ValueError:
+        print(f"Uhrzeit „{text}“ nicht lesbar, nutze {std}")
+        h, m = (int(x) for x in std.split(":"))
+        return h * 60 + m
+
+
+def haustuer_modus(t):
+    """schulweg (Schultag, SCHULWEG_VON bis SCHULWEG_BIS), abend (ab ABEND_AB) oder tag.
+    HAUSTUER_MODUS erzwingt einen Modus (zum Testen)."""
+    fest = env("HAUSTUER_MODUS").lower()
+    if fest in ("schulweg", "tag", "abend"):
+        return fest
+    minute = t.hour * 60 + t.minute
+    if (_uhrzeit(env("SCHULWEG_VON"), "6:50") <= minute < _uhrzeit(env("SCHULWEG_BIS"), "7:20")
+            and schultag.ist_schultag(t.date())):
+        return "schulweg"
+    if minute >= _uhrzeit(env("ABEND_AB"), "18:00"):
+        return "abend"
+    return "tag"
+
+
 def context():
     t = now()
     wx, el, cal, waste = weather.fetch(), tibber.fetch(), ical.fetch_calendar(), ical.fetch_waste()
+    modus = haustuer_modus(t)
+    print(f"Haustür: Modus {modus}")
     return {
+        "modus": modus, "tram": tram.fetch() if modus == "schulweg" else None,
         "head": {
             "weekday": WOCHENTAGE[t.weekday()],
             "date": f"{t.day}. {MONATE[t.month - 1]} {t.year}",

@@ -8,7 +8,7 @@ Dieses Repo erzeugt per GitHub Actions regelmäßig drei Bilder für die OpenEPa
 | Schild | Datei | Größe | Inhalt |
 |---|---|---|---|
 | 7,5″ Küche | `kueche.jpg` | 800×480 | Termine (Google Kalender), Wetter, Strompreis (Tibber), Müllabfuhr |
-| 3,5″ Haustür | `haustuer.jpg` | 384×184 | Welche Tonne raus muss, Temperatur, Schirm ja/nein |
+| 3,5″ Haustür | `haustuer.jpg` | 384×184 | Schultage 6:50–7:20: Straßenbahn-Abfahrten + Mütze/Schirm; sonst Müll + Wetter, ab 18 Uhr Müll für morgen bzw. Wetter morgen früh |
 | 3,5″ Waschküche | `waschkueche.jpg` | 384×184 | Strompreis jetzt und Empfehlung, wann sich Waschen lohnt |
 
 Solange keine Zugangsdaten hinterlegt sind, laufen alle Bilder mit **Demodaten** (unten rechts steht dann „DEMO“).
@@ -79,7 +79,51 @@ Ist `WASTE_ICS_URL` gesetzt, hat sie Vorrang.
 Erkannt werden Papier, Gelber Sack/Wertstoff, Restmüll und Bio anhand des Termintitels.
 Ab 12 Uhr am Vortag steht auf der Haustür „HEUTE ABEND“ in Rot.
 
-### 7. Displaygröße (nur falls nötig)
+### 7. Haustür: Schulweg mit Straßenbahn
+
+Das Haustür-Schild hat drei Modi:
+
+| Modus | Wann | Inhalt |
+|---|---|---|
+| Schulweg | Schultage 6:50–7:20 Uhr | Nächste Abfahrten der Linie 6 ab Stadtbergen mit Echtzeit (Verspätung/Ausfall in Rot), unten Kleidungshinweis („Mütze + Handschuhe!“, „Schirm!“) und Temperatur, oben „Stand“-Uhrzeit |
+| Tag | sonst | Links Wetter, rechts Müll (rot nur, wenn etwas zu tun ist), unten Regenhinweis |
+| Abend | ab 18 Uhr | Müll fürs Rausstellen groß in Rot; ist morgen keine Abholung, das Wetter für morgen früh 7 Uhr mit Kleidungshinweis |
+
+**Schultage** = Montag bis Freitag ohne bayerische Feiertage, Buß- und Bettag und Schulferien.
+Die Ferien kommen von [OpenHolidays](https://openholidaysapi.org) (Rückfallebene: Tabelle in `sources/schultag.py`).
+Weitere schulfreie Tage der eigenen Schule (bewegliche Ferientage): Variable `SCHULFREI`, z. B. `2027-01-11,2027-05-07`.
+
+**Abfahrten** kommen ohne Anmeldung aus der Fahrplanauskunft Bayern (EFA, `bahnland-bayern.de`).
+Alles über Variablen einstellbar (keine Secrets nötig):
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `SCHULWEG_VON` / `SCHULWEG_BIS` | `6:50` / `7:20` | Zeitfenster des Schulweg-Modus |
+| `ABEND_AB` | `18:00` | Beginn des Abendmodus |
+| `TRAM_HALTESTELLE` | `Stadtbergen` | Name für die Haltestellensuche (das Log zeigt, welche gefunden wurde) |
+| `TRAM_HALT_ID` | – | genaue Haltestellen-ID, falls die Suche die falsche findet |
+| `TRAM_LINIE` | `6` | Liniennummer |
+| `TRAM_RICHTUNG` | `Hauptbahnhof` | Text auf dem Schild |
+| `TRAM_ZIEL` | – | nur Fahrten mit diesem Ziel (Endhaltestelle: nicht nötig) |
+| `TRAM_FUSSWEG` | `1` | Bahnen, die früher als in so vielen Minuten fahren, werden ausgelassen |
+| `MUETZE_AB` / `HANDSCHUHE_AB` | `5` / `0` | Temperaturgrenzen in °C |
+
+Die Abfahrtszeiten stehen als Uhrzeit da (nicht „in 5 min“), weil zwischen Erzeugen und Anzeigen
+einige Minuten liegen können. Die „Stand“-Uhrzeit oben zeigt, wie frisch die Daten sind.
+Sind keine Abfahrten abrufbar, steht das in Rot da, es werden nie erfundene Zeiten angezeigt.
+
+**Damit sich das Schild im Schulweg-Fenster wirklich alle paar Minuten erneuert**, braucht es zwei Einstellungen:
+
+1. **cron-job.org**: zusätzlich zum 30-Minuten-Auslöser zwei weitere Cronjobs mit derselben URL und denselben
+   Headern wie unten unter „Verlässlich aktualisieren“, nur montags bis freitags:
+   - „Schulweg 1“: Stunde 6, Minuten 44, 47, 50, 53, 56, 59
+   - „Schulweg 2“: Stunde 7, Minuten 2, 5, 8, 11, 14, 17, 20, 23
+   Ein Lauf dauert etwa 2 bis 3 Minuten, daher beginnen die Läufe vor 6:50. Der Lauf um 7:23 schaltet zurück
+   auf den Tagesmodus. In den Ferien laufen sie auch, ändern dann aber nichts.
+2. **Access Point**: beim Haustür-Schild das Intervall von `-30` auf **`3`** (Minimum) stellen. Das kostet kaum
+   Batterie, denn das Schild zeichnet nur neu, wenn sich das Bild geändert hat (außerhalb des Fensters selten).
+
+### 8. Displaygröße (nur falls nötig)
 
 Ist das 7,5″ ein älteres Modell mit 640×384, Variable `KUECHE_GROESSE` = `640x384` setzen.
 Das Layout wird dann passend verkleinert.
@@ -156,10 +200,11 @@ python render.py out
 python -m pytest -q        # Tests mit nachgebauten Antworten von Tibber, Open-Meteo und iCal
 ```
 
-Mit `JETZT=2026-12-07T18:30` lässt sich eine andere Uhrzeit simulieren.
+Mit `JETZT=2026-12-07T18:30` lässt sich eine andere Uhrzeit simulieren, mit `HAUSTUER_MODUS=schulweg` (bzw. `tag`, `abend`)
+ein Modus erzwingen und mit `TRAM_DEMO=1` Beispiel-Abfahrten statt der echten verwenden.
 
 ## Aufbau
 
 - `render.py` sammelt die Daten, füllt die HTML-Vorlagen und rechnet das Ergebnis auf exakt drei Farben herunter.
-- `sources/` holt Wetter, Tibber-Preise, Kalender und Müllkalender. Fällt eine Quelle aus, kommen Demodaten.
+- `sources/` holt Wetter, Tibber-Preise, Kalender, Müllkalender, Straßenbahn-Abfahrten und Schultage. Fällt eine Quelle aus, kommen Demodaten.
 - `templates/` enthält das Layout der drei Schilder (HTML/CSS, Schrift Barlow Semi Condensed, OFL-Lizenz).
