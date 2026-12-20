@@ -111,6 +111,7 @@ jobs:
           BILD_PFAD: ${{ secrets.BILD_PFAD }}
           TIBBER_TOKEN: ${{ secrets.TIBBER_TOKEN }}
           TIBBER_HOME: ${{ secrets.TIBBER_HOME }}
+          TIBBER_MORGEN_AB: ${{ vars.TIBBER_MORGEN_AB }}
           GCAL_ICS_URLS: ${{ secrets.GCAL_ICS_URLS }}
           WASTE_ICS_URL: ${{ secrets.WASTE_ICS_URL }}
           MUELL_ORT: ${{ secrets.MUELL_ORT }}
