@@ -6,7 +6,9 @@ body{zoom:{{ zoom }}}
 .hd .d{display:flex;align-items:baseline;gap:12px}
 .hd .wd{font-size:34px;font-weight:800}
 .hd .dt{font-size:24px;font-weight:500}
-.hd .st{text-align:right;font-size:14px;line-height:1.25;font-weight:500}
+.kw{display:flex;align-items:baseline;gap:5px;line-height:1}
+.kw small{font-size:20px;font-weight:600}
+.kw b{font-size:46px;font-weight:800}
 .cal{grid-row:2/5;border-right:2px solid #000;padding:10px 14px 10px 16px;display:flex;flex-direction:column}
 .ev{display:grid;grid-template-columns:62px 1fr;align-items:baseline;padding:4px 0}
 .ev .t{font-size:22px;font-weight:700;line-height:1}
@@ -46,7 +48,7 @@ body{zoom:{{ zoom }}}
 </style></head><body>
 <div class="p big">
  <header class="hd"><div class="d"><span class="wd">{{ head.weekday }}</span><span class="dt">{{ head.date }}</span></div>
-  <div class="st">KW {{ head.kw }}<br>{{ head.place }}</div></header>
+  <div class="kw"><small>KW</small><b>{{ head.kw }}</b></div></header>
 
  <section class="cal">
   <div class="lbl">Familie heute <i>Google Kalender</i></div>

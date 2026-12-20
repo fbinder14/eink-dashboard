@@ -6,13 +6,14 @@ Ohne gesetzte Zugangsdaten (Umgebungsvariablen) werden Demodaten verwendet.
 """
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from sources import ical, schultag, tibber, tram, weather
+from sources import ical, schultag, stundenplan, tibber, tram, weather
 from sources.util import MONATE, WOCHENTAGE, env, now
 
 ROOT = Path(__file__).resolve().parent
@@ -21,10 +22,12 @@ TPL = ROOT / "templates"
 # Name -> (Vorlage, Größe). Größen per Umgebungsvariable überschreibbar, z. B. KUECHE_GROESSE=640x384
 DISPLAYS = {
     "kueche": ("kueche.html", env("KUECHE_GROESSE") or "800x480", "Küche"),
+    # Zweite Ansicht fürs Küchen-Schild: beide Stundenpläne nebeneinander
+    "kueche-stundenplan": ("stundenplan.html", env("KUECHE_GROESSE") or "800x480", "Küche"),
     "haustuer": ("haustuer.html", env("HAUSTUER_GROESSE") or "384x184", "Haustür"),
     "waschkueche": ("waschkueche.html", env("WASCHKUECHE_GROESSE") or "384x184", "Waschküche"),
 }
-BASE = {"kueche.html": 800, "haustuer.html": 384, "waschkueche.html": 384}
+BASE = {"kueche.html": 800, "stundenplan.html": 800, "haustuer.html": 384, "waschkueche.html": 384}
 
 PALETTE = [(255, 255, 255), (0, 0, 0), (255, 0, 0)]
 
@@ -71,6 +74,26 @@ def haustuer_modus(t):
     return "tag"
 
 
+def stundenplan_zeit(t):
+    """True, wenn kueche.jpg gerade die Stundenpläne zeigen soll.
+
+    Variable KUECHE_STUNDENPLAN_ZEITEN, z. B. "6:00-7:30,13:00-15:00". Gilt nur an Tagen, an denen
+    heute oder morgen Schule ist (also nicht am Samstag oder mitten in den Ferien). Leer: kueche.jpg zeigt immer die Hauptansicht;
+    die Stundenpläne gibt es unabhängig davon immer als kueche-stundenplan.jpg.
+    """
+    zeiten = env("KUECHE_STUNDENPLAN_ZEITEN")
+    if not zeiten or not (schultag.ist_schultag(t.date()) or schultag.ist_schultag(t.date() + timedelta(days=1))):
+        return False
+    minute = t.hour * 60 + t.minute
+    for teil in zeiten.replace(";", ",").split(","):
+        if "-" not in teil:
+            continue
+        von, bis = (x.strip() for x in teil.split("-", 1))
+        if _uhrzeit(von, "0:00") <= minute < _uhrzeit(bis, "0:00"):
+            return True
+    return False
+
+
 def context():
     t = now()
     wx, el, cal, waste = weather.fetch(), tibber.fetch(), ical.fetch_calendar(), ical.fetch_waste()
@@ -86,7 +109,9 @@ def context():
             # Lauf verändern, und der Access Point müsste jedes Schild neu zeichnen.
             "stand": t.strftime("%H:%M"),
         },
-        "wx": wx, "el": el, "cal": cal, "waste": waste,
+        "wx": wx, "el": el, "cal": cal, "waste": waste, "sp": stundenplan.fetch(),
+        "kueche_stundenplan": stundenplan_zeit(t),
+        "demo_hinweis": not env("DEMO_HINWEIS_AUS"),
         "demo": any(x.get("demo") for x in (wx, el, cal, waste)) and not env("DEMO_HINWEIS_AUS"),
     }
 
@@ -94,7 +119,8 @@ def context():
 def report_sources(ctx):
     """Zeigt im Log (und in der Zusammenfassung des Actions-Laufs), welche Quelle echte Daten liefert."""
     names = {"wx": "Wetter (BREITE/LAENGE)", "el": "Tibber (TIBBER_TOKEN)",
-             "cal": "Google Kalender (GCAL_ICS_URLS)", "waste": "Müllabfuhr (MUELL_… oder WASTE_ICS_URL)"}
+             "cal": "Google Kalender (GCAL_ICS_URLS)", "waste": "Müllabfuhr (MUELL_… oder WASTE_ICS_URL)",
+             "sp": "Stundenpläne (STUNDENPLAN_ICS_URLS)"}
     lines = [f"- {label}: {'Demodaten (Secret fehlt oder Abruf fehlgeschlagen)' if ctx[key].get('demo') else 'echte Daten'}" for key, label in names.items()]
     print("Datenquellen:\n" + "\n".join(lines))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -114,6 +140,9 @@ def main(out_dir: str = "out"):
             executable_path=os.environ.get("CHROME_PATH") or None,
             args=["--font-render-hinting=none", "--disable-lcd-text"])
         for name, (tpl, size, place) in DISPLAYS.items():
+            if name == "kueche" and ctx["kueche_stundenplan"]:
+                tpl = "stundenplan.html"
+                print("Küche: Zeitfenster KUECHE_STUNDENPLAN_ZEITEN, zeige Stundenpläne")
             w, h = (int(v) for v in size.lower().split("x"))
             html = jenv.get_template(tpl).render(
                 **{**ctx, "head": {**ctx["head"], "place": f"{place} · {w}×{h}"}}, zoom=w / BASE[tpl])

@@ -112,6 +112,10 @@ jobs:
           TIBBER_TOKEN: ${{ secrets.TIBBER_TOKEN }}
           TIBBER_HOME: ${{ secrets.TIBBER_HOME }}
           GCAL_ICS_URLS: ${{ secrets.GCAL_ICS_URLS }}
+          # Küche, zweite Ansicht: Stundenpläne (siehe README)
+          STUNDENPLAN_ICS_URLS: ${{ secrets.STUNDENPLAN_ICS_URLS }}
+          STUNDENPLAN_WECHSEL: ${{ vars.STUNDENPLAN_WECHSEL }}
+          KUECHE_STUNDENPLAN_ZEITEN: ${{ vars.KUECHE_STUNDENPLAN_ZEITEN }}
           WASTE_ICS_URL: ${{ secrets.WASTE_ICS_URL }}
           MUELL_ORT: ${{ secrets.MUELL_ORT }}
           MUELL_GEMEINDE: ${{ secrets.MUELL_GEMEINDE }}

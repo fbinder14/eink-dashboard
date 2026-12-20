@@ -21,7 +21,8 @@ def feste_zeit(monkeypatch):
     for name in ("TIBBER_TOKEN", "GCAL_ICS_URLS", "WASTE_ICS_URL", "BREITE", "LAENGE",
                  "MUELL_ORT", "MUELL_GEMEINDE", "MUELL_ORTSTEIL", "MUELL_STRASSE", "MUELL_HAUSNR", "MUELL_DIENST",
                  "MUELL_IGNORIEREN", "SCHULFREI", "HAUSTUER_MODUS", "SCHULWEG_VON", "SCHULWEG_BIS",
-                 "ABEND_AB", "TRAM_DEMO", "TRAM_HALT_ID", "TRAM_ZIEL", "TRAM_FUSSWEG", "TRAM_LINIE"):
+                 "ABEND_AB", "TRAM_DEMO", "TRAM_HALT_ID", "TRAM_ZIEL", "TRAM_FUSSWEG", "TRAM_LINIE",
+                 "STUNDENPLAN_ICS_URLS", "STUNDENPLAN_WECHSEL", "KUECHE_STUNDENPLAN_ZEITEN"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -245,7 +246,7 @@ def test_bilder_passen_zum_access_point(tmp_path):
     """Exakte Auflösung, JPEG ohne Progressiv-Modus, nur Weiß/Schwarz/Rot (bis auf JPEG-Rauschen)."""
     import render
     render.main(str(tmp_path))
-    erwartet = {"kueche": (800, 480), "haustuer": (384, 184), "waschkueche": (384, 184)}
+    erwartet = {"kueche": (800, 480), "kueche-stundenplan": (800, 480), "haustuer": (384, 184), "waschkueche": (384, 184)}
     palette = [(255, 255, 255), (0, 0, 0), (255, 0, 0)]
     for name, groesse in erwartet.items():
         img = Image.open(tmp_path / f"{name}.jpg")
@@ -358,3 +359,131 @@ def test_haustuer_alle_modi(tmp_path, monkeypatch):
         monkeypatch.setenv("HAUSTUER_MODUS", m)
         render.main(str(tmp_path / m))
         assert Image.open(tmp_path / m / "haustuer.jpg").size == (384, 184)
+
+
+# ------------------------------------------------------------------ Stundenpläne
+PLAN_A = """BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:test
+BEGIN:VEVENT
+UID:1
+DTSTART;TZID=Europe/Berlin:20261218T080000
+DTEND;TZID=Europe/Berlin:20261218T093000
+SUMMARY:BwR 7b
+LOCATION:112
+END:VEVENT
+BEGIN:VEVENT
+UID:2
+DTSTART;TZID=Europe/Berlin:20261218T113500
+DTEND;TZID=Europe/Berlin:20261218T122000
+SUMMARY:WR 9a
+LOCATION:205
+END:VEVENT
+BEGIN:VEVENT
+UID:3
+DTSTART;TZID=Europe/Berlin:20261218T104500
+DTEND;TZID=Europe/Berlin:20261218T113000
+SUMMARY:BwR 8c
+STATUS:CANCELLED
+END:VEVENT
+BEGIN:VEVENT
+UID:4
+DTSTART;TZID=Europe/Berlin:20261217T080000
+DTEND;TZID=Europe/Berlin:20261217T084500
+SUMMARY:gestern
+END:VEVENT
+END:VCALENDAR
+"""
+
+PLAN_B = """BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:test
+BEGIN:VEVENT
+UID:1
+DTSTART;TZID=Europe/Berlin:20261218T080000
+DTEND;TZID=Europe/Berlin:20261218T084500
+SUMMARY:E 6d
+END:VEVENT
+BEGIN:VEVENT
+UID:2
+DTSTART;TZID=Europe/Berlin:20261218T084500
+DTEND;TZID=Europe/Berlin:20261218T093000
+SUMMARY:E 6d
+END:VEVENT
+BEGIN:VEVENT
+UID:3
+DTSTART;TZID=Europe/Berlin:20261218T113000
+DTEND;TZID=Europe/Berlin:20261218T121500
+SUMMARY:D 5a
+END:VEVENT
+BEGIN:VEVENT
+UID:4
+DTSTART;VALUE=DATE:20261218
+DTEND;VALUE=DATE:20261219
+SUMMARY:Wandertag
+END:VEVENT
+END:VCALENDAR
+"""
+
+
+def test_stundenplan_zieltag(monkeypatch):
+    from datetime import date
+    from sources import stundenplan
+    monkeypatch.setattr(schultag, "_ferien_online", lambda j: [(date(2026, 12, 24), date(2027, 1, 8))])
+
+    def tag(jetzt):
+        return stundenplan.zieltag(datetime.fromisoformat(jetzt).replace(tzinfo=TZ))
+    assert tag("2026-12-17T12:59") == date(2026, 12, 17)   # Donnerstag vor 13 Uhr: heute
+    assert tag("2026-12-17T13:00") == date(2026, 12, 18)   # ab 13 Uhr: nächster Schultag
+    assert tag("2026-12-18T15:00") == date(2026, 12, 21)   # Freitag Nachmittag: Montag
+    assert tag("2026-12-23T13:30") == date(2027, 1, 11)    # vor den Weihnachtsferien: nach den Ferien
+    monkeypatch.setenv("STUNDENPLAN_WECHSEL", "14:30")
+    assert tag("2026-12-17T14:00") == date(2026, 12, 17)
+
+
+def test_stundenplan(monkeypatch):
+    from sources import stundenplan
+    monkeypatch.setattr(schultag, "_ferien_online", lambda j: [])
+    monkeypatch.setenv("JETZT", "2026-12-18T07:00")
+    monkeypatch.setenv("STUNDENPLAN_ICS_URLS", "Franz|https://example.invalid/a.ics\nRaphaela|https://example.invalid/b.ics")
+    monkeypatch.setattr(ical, "_load", lambda url: icalendar.Calendar.from_ical(PLAN_A if "a.ics" in url else PLAN_B))
+    d = stundenplan.fetch()
+    assert d["demo"] is False and d["rel"] == "Heute" and d["datum"] == "Freitag, 18. Dezember"
+    franz, raphaela = d["personen"]
+    assert franz["von_bis"] == "08:00–12:20"   # ausgefallene Stunde zählt nicht
+    assert raphaela["ganztags"] == ["Wandertag"]
+
+    def kurz(c):
+        if c is None:
+            return None
+        return "frei" if c.get("frei") else ("weiter " if c.get("weiter") else "") + c["w"] + (" (aus)" if c["aus"] else "")
+    assert [(z["t"], [kurz(c) for c in z["zellen"]]) for z in d["zeilen"]] == [
+        ("08:00", ["BwR 7b", "E 6d"]),
+        ("08:45", ["weiter BwR 7b", "E 6d"]),          # Doppelstunde läuft weiter
+        ("10:45", ["BwR 8c (aus)", "frei"]),
+        ("11:30", ["WR 9a", "D 5a"]),           # 11:30 und 11:35 in einer Zeile
+    ]
+
+
+def test_stundenplan_fehler(monkeypatch):
+    from sources import stundenplan
+    monkeypatch.setenv("STUNDENPLAN_ICS_URLS", "Franz|https://example.invalid/a.ics")
+
+    def kaputt(url):
+        raise ValueError("keine iCal-Datei")
+    monkeypatch.setattr(ical, "_load", kaputt)
+    assert stundenplan.fetch()["demo"] is True
+
+
+def test_kueche_stundenplan_zeiten(monkeypatch):
+    import render
+    monkeypatch.setattr(schultag, "_ferien_online", lambda j: [])
+
+    def zeit(jetzt):
+        return render.stundenplan_zeit(datetime.fromisoformat(jetzt).replace(tzinfo=TZ))
+    assert zeit("2026-12-17T06:30") is False  # ohne Variable nie
+    monkeypatch.setenv("KUECHE_STUNDENPLAN_ZEITEN", "6:00-7:30, 13:00-15:00")
+    assert zeit("2026-12-17T06:30") and zeit("2026-12-17T14:59")
+    assert not zeit("2026-12-17T07:30") and not zeit("2026-12-17T12:00")
+    assert zeit("2026-12-20T14:00")       # Sonntag: morgen ist Schule
+    assert not zeit("2026-12-19T14:00")   # Samstag

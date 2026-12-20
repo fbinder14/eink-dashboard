@@ -99,7 +99,8 @@ def _events(cal, start, end):
             e = (e.astimezone(TZ) if e.tzinfo else e.replace(tzinfo=TZ)) if e else s
         out.append({"start": s, "end": e, "allday": allday,
                     "title": str(ev.get("SUMMARY", "")).strip(),
-                    "where": str(ev.get("LOCATION", "") or "").split(",")[0].strip()})
+                    "where": str(ev.get("LOCATION", "") or "").split(",")[0].strip(),
+                    "status": str(ev.get("STATUS", "") or "").upper()})
     return out
 
 
