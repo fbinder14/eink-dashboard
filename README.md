@@ -54,6 +54,11 @@ Termine mit „Geburtstag“ im Titel erscheinen im roten Kasten, ganztägige Te
 Token unter <https://developer.tibber.com> → „Access Token“ erzeugen.
 Secret `TIBBER_TOKEN`. Bei mehreren Häusern optional Secret `TIBBER_HOME` (0, 1, …).
 
+Ab 13 Uhr zeigt das Küchen-Schild unter dem Strompreis-Diagramm statt der Legende die Tiefstpreise
+von morgen: günstigstes Zwei-Stunden-Fenster und niedrigster Stundenpreis. Tibber veröffentlicht die
+Preise für morgen gegen 13 Uhr; solange sie fehlen, bleibt die Legende. Andere Uhrzeit: Variable
+`TIBBER_MORGEN_AB` (volle Stunde, z. B. `14`).
+
 ### 6. Müllabfuhr
 
 Die meisten Gemeinden bzw. Abfallwirtschaftsbetriebe bieten den Abfuhrkalender als iCal-Abo an
