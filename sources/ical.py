@@ -139,10 +139,14 @@ def fetch_calendar(max_items=6):
         # Adresse nicht ausgeben (geheim), nur Hinweise zur Form
         hinweis = "" if url.endswith(".ics") else " (Adresse endet nicht auf .ics)"
         try:
-            for e in _events(_load(url), day0, day0 + timedelta(days=8)):
+            gefunden = _events(_load(url), day0, day0 + timedelta(days=8))
+            for e in gefunden:
                 e["who"] = who.strip()
                 evs.append(e)
             ok += 1
+            heute = sum(1 for e in gefunden if (e["start"] if e["allday"] else e["start"].date()) == t.date())
+            print(f"Kalender Zeile {nr}{' (' + who.strip() + ')' if who.strip() else ''}: gelesen, "
+                  f"{len(gefunden)} Termine in den nächsten 8 Tagen, davon {heute} heute")
         except Exception as e:  # noqa: BLE001
             # Die Adresse ist geheim: Fehlertexte von requests enthalten sie, darum nur Art und Statuscode
             if isinstance(e, requests.RequestException):
