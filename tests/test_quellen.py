@@ -2,13 +2,14 @@
 
 Aufruf:  python -m pytest -q
 """
+import json
 from datetime import datetime, timedelta
 
 import icalendar
 import pytest
 from PIL import Image
 
-from sources import ical, tibber, weather
+from sources import ical, schultag, tibber, tram, weather
 from sources.util import TZ
 
 JETZT = "2026-12-17T15:10"
@@ -19,7 +20,8 @@ def feste_zeit(monkeypatch):
     monkeypatch.setenv("JETZT", JETZT)
     for name in ("TIBBER_TOKEN", "GCAL_ICS_URLS", "WASTE_ICS_URL", "BREITE", "LAENGE",
                  "MUELL_ORT", "MUELL_GEMEINDE", "MUELL_ORTSTEIL", "MUELL_STRASSE", "MUELL_HAUSNR", "MUELL_DIENST",
-                 "MUELL_IGNORIEREN"):
+                 "MUELL_IGNORIEREN", "SCHULFREI", "HAUSTUER_MODUS", "SCHULWEG_VON", "SCHULWEG_BIS",
+                 "ABEND_AB", "TRAM_DEMO", "TRAM_HALT_ID", "TRAM_ZIEL", "TRAM_FUSSWEG", "TRAM_LINIE"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -98,6 +100,16 @@ def test_wetter_open_meteo(monkeypatch):
     assert d["warn"] == "Glätte möglich"
     assert d["wind"] == "Wind 14 km/h aus West"
     assert d["hours"][0][0] == "16"
+    # Schulweg jetzt (15 Uhr: Heimweg vorbei, aber Regenwetter-Code) und morgen früh um 7
+    assert d["jetzt"]["text"] == "Mütze + Handschuhe + Schirm!" and d["jetzt"]["rot"] is True
+    assert d["morgen"]["temp"] == "0°" and d["morgen"]["hilo"] == "4° / 0°"
+
+
+def test_kleidung():
+    assert weather.kleidung(8, 10, 1) == {"text": "Alles gut", "rot": False, "symbol": ""}
+    assert weather.kleidung(4, 10, 3)["text"] == "Mütze!"
+    assert weather.kleidung(10, 60, 3)["text"] == "Schirm!"
+    assert weather.kleidung(-2, 80, 73)["text"] == "Mütze + Handschuhe + Stiefel!"
 
 
 # ------------------------------------------------------------------ Kalender
@@ -243,3 +255,106 @@ def test_bilder_passen_zum_access_point(tmp_path):
         abweichend = sum(n for n, c in farben
                          if min(sum((a - b) ** 2 for a, b in zip(c, p)) for p in palette) > 40 ** 2)
         assert abweichend == 0, f"{name}: {abweichend} Pixel weit weg von der Palette"
+
+
+# ------------------------------------------------------------------ Schultage
+def test_schultage_bayern(monkeypatch):
+    from datetime import date
+
+    def offline(j):
+        raise OSError("kein Netz")
+    monkeypatch.setattr(schultag, "_ferien_online", offline)
+    assert schultag.ist_schultag(date(2026, 12, 21))        # Montag vor Weihnachten
+    assert not schultag.ist_schultag(date(2026, 12, 24))    # Weihnachtsferien
+    assert not schultag.ist_schultag(date(2027, 1, 8))
+    assert schultag.ist_schultag(date(2027, 1, 11))
+    assert not schultag.ist_schultag(date(2026, 12, 19))    # Samstag
+    assert not schultag.ist_schultag(date(2026, 11, 18))    # Buß- und Bettag
+    assert not schultag.ist_schultag(date(2027, 5, 6))      # Christi Himmelfahrt
+    assert not schultag.ist_schultag(date(2027, 3, 26))     # Karfreitag (Osterferien)
+    assert schultag._ostersonntag(2027) == date(2027, 3, 28)
+    monkeypatch.setenv("SCHULFREI", "2027-01-11")
+    assert not schultag.ist_schultag(date(2027, 1, 11))
+
+
+def test_schultage_online(monkeypatch):
+    from datetime import date
+    schultag._ferien_online.cache_clear()
+    data = [{"startDate": "2026-12-21", "endDate": "2027-01-08"}]
+    monkeypatch.setattr(schultag.requests, "get", lambda *a, **k: Antwort(data))
+    assert not schultag.ist_schultag(date(2026, 12, 21))
+    schultag._ferien_online.cache_clear()
+
+
+def test_haustuer_modus(monkeypatch):
+    import render
+    monkeypatch.setattr(schultag, "_ferien_online", lambda j: schultag.FERIEN_TABELLE)
+    def modus(s):
+        return render.haustuer_modus(datetime.fromisoformat(s).replace(tzinfo=TZ))
+    assert modus("2026-12-21T06:49") == "tag"
+    assert modus("2026-12-21T06:50") == "schulweg"
+    assert modus("2026-12-21T07:19") == "schulweg"
+    assert modus("2026-12-21T07:20") == "tag"
+    assert modus("2026-12-26T07:05") == "tag"      # Samstag/Feiertag
+    assert modus("2026-12-28T07:05") == "tag"      # Ferien
+    assert modus("2026-12-21T18:00") == "abend"
+    monkeypatch.setenv("SCHULWEG_BIS", "7:30")
+    assert modus("2026-12-21T07:25") == "schulweg"
+
+
+# ------------------------------------------------------------------ Straßenbahn
+def _ev(plan, echt=None, linie="6", ziel="Friedberg West P+R", **extra):
+    e = {"departureTimePlanned": plan, "transportation": {"number": f"Tram {linie}", "disassembledName": linie,
+         "destination": {"name": ziel}}, **extra}
+    if echt:
+        e["departureTimeEstimated"] = echt
+    return e
+
+
+def test_tram_abfahrten(monkeypatch):
+    monkeypatch.setenv("JETZT", "2026-12-21T07:01")
+    halt = {"locations": [
+        {"type": "locality", "name": "Stadtbergen", "id": "x"},
+        {"type": "stop", "name": "Stadtbergen, Bahnhof", "id": "de:1", "matchQuality": 900, "productClasses": [5]},
+        {"type": "stop", "name": "Stadtbergen, Stadtbergen", "id": "de:2", "matchQuality": 800,
+         "productClasses": [4, 5], "disassembledName": "Stadtbergen"}]}
+    dm = {"stopEvents": [
+        _ev("2026-12-21T06:01:00Z", "2026-12-21T06:01:00Z"),                       # schon weg
+        _ev("2026-12-21T06:05:00Z", "2026-12-21T06:07:00Z", realtimeStatus=["MONITORED"]),
+        _ev("2026-12-21T06:04:00Z", linie="32"),                                  # falsche Linie
+        _ev("2026-12-21T06:03:00Z", ziel="Stadtbergen"),                          # Ankunft
+        _ev("2026-12-21T06:15:00Z", "2026-12-21T06:15:00Z", isCancelled=True),
+        _ev("2026-12-21T06:25:00Z"),
+        _ev("2026-12-21T06:35:00Z"),
+    ]}
+    aufrufe = []
+
+    def get(url, params=None, **k):
+        aufrufe.append((url, params))
+        return type("R", (), {"raise_for_status": lambda self: None,
+                              "text": json.dumps(halt if "STOPFINDER" in url else dm)})()
+    monkeypatch.setattr(tram.requests, "get", get)
+    d = tram.fetch()
+    assert aufrufe[1][1]["name_dm"] == "de:2"           # Haltestelle mit Straßenbahn gewählt
+    a = d["abfahrten"]
+    assert [x["zeit"] for x in a] == ["7:07", "7:15", "7:25"]
+    assert a[0]["plus"] == 2 and a[0]["plan"] == "7:05"
+    assert a[1]["aus"] is True and a[2]["echtzeit"] is False
+    assert d["fehler"] == "" and d["linie"] == "6"
+
+
+def test_tram_fehler(monkeypatch):
+    def kaputt(*a, **k):
+        raise OSError("kein Netz")
+    monkeypatch.setattr(tram.requests, "get", kaputt)
+    d = tram.fetch()
+    assert d["abfahrten"] == [] and d["fehler"]
+
+
+def test_haustuer_alle_modi(tmp_path, monkeypatch):
+    import render
+    monkeypatch.setenv("TRAM_DEMO", "1")
+    for m in ("schulweg", "tag", "abend"):
+        monkeypatch.setenv("HAUSTUER_MODUS", m)
+        render.main(str(tmp_path / m))
+        assert Image.open(tmp_path / m / "haustuer.jpg").size == (384, 184)

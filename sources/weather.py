@@ -1,4 +1,6 @@
 """Wetter von Open-Meteo (kostenlos, ohne Schlüssel)."""
+from datetime import timedelta
+
 import requests
 
 from .util import env, now
@@ -23,6 +25,32 @@ def _deg(v):
     return f"{round(v)}°".replace("-", "−")
 
 
+# Kleidungshinweis für den Schulweg. Grenzen per Variable änderbar.
+def _grenze(name, std):
+    try:
+        return float(env(name) or std)
+    except ValueError:
+        return std
+
+
+def kleidung(temp, regen_prozent, code):
+    """temp in °C, regen_prozent = höchste Regenwahrscheinlichkeit bis mittags, code = WMO-Wettercode."""
+    teile = []
+    if temp <= _grenze("MUETZE_AB", 5):
+        teile.append("Mütze")
+    if temp <= _grenze("HANDSCHUHE_AB", 0):
+        teile.append("Handschuhe")
+    schnee = CODES.get(code, ("", ""))[0] == "snow"
+    if schnee:
+        teile.append("Stiefel")
+    elif regen_prozent >= 50 or CODES.get(code, ("", ""))[0] in ("rain", "storm"):
+        teile.append("Schirm")
+    if not teile:
+        return {"text": "Alles gut", "rot": False, "symbol": ""}
+    symbol = "snow" if schnee else ("rain" if "Schirm" in teile else "cold")
+    return {"text": " + ".join(teile) + "!", "rot": True, "symbol": symbol}
+
+
 def demo():
     return {
         "ort": env("ORT") or "Musterstadt", "temp": "2°", "icon": "partly",
@@ -31,6 +59,9 @@ def demo():
                   ("16", "4°", "40 %"), ("19", "3°", "60 %"), ("22", "0°", "30 %")],
         "warn": "Glätte möglich bis 9 Uhr", "rain_from": 15, "umbrella": True,
         "kurz": "Regen ab 15 Uhr", "demo": True,
+        "jetzt": {"temp": "−1°", "icon": "cloud", **kleidung(-1, 20, 3)},
+        "morgen": {"temp": "−3°", "icon": "snow", "hilo": "2° / −4°", "desc": "leichter Schnee",
+                   **kleidung(-3, 60, 71)},
     }
 
 
@@ -89,7 +120,26 @@ def fetch():
         kurz = "Regen jetzt" if rain_from == t.hour else f"Regen ab {rain_from} Uhr"
     else:
         kurz = CODES.get(daily["weather_code"][0], ("", desc))[1]
+    # Schulweg jetzt: aktuelle Temperatur, Regen bis 14 Uhr (Heimweg)
+    bis14 = [i for i in range(i0, len(times)) if times[i][:10] == times[i0][:10] and int(times[i][11:13]) <= 14]
+    regen_jetzt = max([hourly["precipitation_probability"][i] or 0 for i in bis14] or [0])
+    jetzt = {"temp": _deg(cur["temperature_2m"]), "icon": icon,
+             **kleidung(cur["temperature_2m"], regen_jetzt, cur["weather_code"])}
+    # Morgen früh um 7 Uhr (für den Abend)
+    morgen_tag = (t + timedelta(days=1)).strftime("%Y-%m-%d")
+    stamp7 = f"{morgen_tag}T07:00"
+    morgen = None
+    if stamp7 in times:
+        i7 = times.index(stamp7)
+        regen_m = max((hourly["precipitation_probability"][i] or 0) for i in range(i7, min(i7 + 8, len(times))))
+        code7 = hourly["weather_code"][i7]
+        icon7, desc7 = CODES.get(code7, ("cloud", "bewölkt"))
+        morgen = {"temp": _deg(hourly["temperature_2m"][i7]), "icon": icon7, "desc": desc7,
+                  "hilo": f"{_deg(daily['temperature_2m_max'][1])} / {_deg(daily['temperature_2m_min'][1])}"
+                  if len(daily["temperature_2m_max"]) > 1 else "",
+                  **kleidung(hourly["temperature_2m"][i7], regen_m, code7)}
     return {
+        "jetzt": jetzt, "morgen": morgen,
         "ort": env("ORT") or "", "temp": _deg(cur["temperature_2m"]), "icon": icon,
         "hilo": f"{_deg(daily['temperature_2m_max'][0])} / {_deg(daily['temperature_2m_min'][0])}",
         "desc": desc, "wind": f"Wind {round(cur['wind_speed_10m'])} km/h aus {wind_dir}",

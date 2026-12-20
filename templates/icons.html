@@ -18,3 +18,15 @@
 {% macro washer() -%}
 <svg width="52" height="52" viewBox="0 0 52 52"><rect x="3" y="3" width="46" height="46" rx="4" fill="none" stroke="#000" stroke-width="3"/><path d="M3 13h46" stroke="#000" stroke-width="3"/><circle cx="26" cy="31" r="12" fill="none" stroke="#000" stroke-width="3"/><path d="M17 33q4.5-4 9 0t9 0" fill="none" stroke="#ff0000" stroke-width="3"/><circle cx="10" cy="8" r="2" fill="#000"/></svg>
 {%- endmacro %}
+
+{% macro tram(w=30, h=30, c="#fff") -%}
+<svg width="{{w}}" height="{{h}}" viewBox="0 0 30 30"><g fill="none" stroke="{{c}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h12M15 3v4"/><rect x="6" y="7" width="18" height="17" rx="3"/><path d="M6 15h18"/><path d="M9 24l-3 4M21 24l3 4"/></g><circle cx="10.5" cy="19.5" r="1.6" fill="{{c}}"/><circle cx="19.5" cy="19.5" r="1.6" fill="{{c}}"/></svg>
+{%- endmacro %}
+
+{% macro hint(kind, w=34, h=30, c="#fff") -%}
+<svg width="{{w}}" height="{{h}}" viewBox="0 0 34 30"><g fill="none" stroke="{{c}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+{%- if kind == "rain" %}<path d="M3 15a14 12 0 0 1 28 0zM17 15v10a3 3 0 0 1-6 0M17 3v0"/>
+{%- elif kind == "snow" %}<path d="M17 3v24M6 9l22 12M6 21l22-12M14 5l3 3 3-3M14 25l3-3 3 3"/>
+{%- else %}<path d="M6 21a11 11 0 0 1 22 0"/><path d="M4 21h26v7H4zM10 21v7M17 21v7M24 21v7"/><circle cx="17" cy="5" r="3" fill="{{c}}"/>{% endif %}
+</g></svg>
+{%- endmacro %}
