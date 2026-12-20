@@ -128,31 +128,6 @@ Sind keine Abfahrten abrufbar, steht das in Rot da, es werden nie erfundene Zeit
 Ist das 7,5″ ein älteres Modell mit 640×384, Variable `KUECHE_GROESSE` = `640x384` setzen.
 Das Layout wird dann passend verkleinert.
 
-### 9. Küche: Stundenpläne (zweite Ansicht)
-
-Zusätzlich zu `kueche.jpg` entsteht immer `kueche-stundenplan.jpg` (800×480): die Stundenpläne von zwei
-Personen nebeneinander, mit gemeinsamem Zeitraster. Bis 13 Uhr steht dort der heutige Tag, ab 13 Uhr
-(und am Wochenende, an Feiertagen und in den Ferien) der nächste Schultag. Pro Person steht oben, wann
-der Schultag beginnt und endet; Freistunden stehen als „frei“ da, ausgefallene Stunden (iCal `STATUS:CANCELLED`,
-z. B. aus WebUntis) rot durchgestrichen, ganztägige Einträge (z. B. „Wandertag“) rot unter dem Namen.
-
-Secret `STUNDENPLAN_ICS_URLS`: zwei iCal-Adressen, eine pro Zeile, jeweils mit Namen davor:
-
-```
-Franz|https://…/stundenplan-franz.ics
-Raphaela|https://…/stundenplan-raphaela.ics
-```
-
-Jeder Termin im Kalender ist eine Stunde: Titel (z. B. „BwR 7b“) groß, Ort (Raum) klein rechts daneben.
-
-| Variable | Standard | Bedeutung |
-|---|---|---|
-| `STUNDENPLAN_WECHSEL` | `13:00` | ab dieser Uhrzeit zeigt die Ansicht den nächsten Schultag |
-| `KUECHE_STUNDENPLAN_ZEITEN` | – | Zeitfenster, in denen `kueche.jpg` statt der Hauptansicht die Stundenpläne zeigt, z. B. `6:00-7:30,13:00-15:00` (nur, wenn heute oder morgen Schule ist) |
-
-Zum Umschalten per Hand am Access Point beim Küchen-Schild die Image URL von `kueche.jpg` auf
-`kueche-stundenplan.jpg` ändern (und zurück).
-
 ## Am Access Point eintragen
 
 In der Weboberfläche des Access Points beim jeweiligen Schild den Inhalt **„Image URL“** wählen,
