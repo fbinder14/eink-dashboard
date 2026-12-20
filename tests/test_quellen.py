@@ -358,3 +358,13 @@ def test_haustuer_alle_modi(tmp_path, monkeypatch):
         monkeypatch.setenv("HAUSTUER_MODUS", m)
         render.main(str(tmp_path / m))
         assert Image.open(tmp_path / m / "haustuer.jpg").size == (384, 184)
+
+
+def test_tibber_morgen_ab_13_uhr():
+    heute = [30.0] * 24
+    morgen = [25.0] * 24
+    morgen[3], morgen[13], morgen[14] = 20.0, 19.0, 21.0
+    assert tibber.analyse(heute + morgen, 12)["morgen"] is None
+    m = tibber.analyse(heute + morgen, 13)["morgen"]
+    assert m == {"fenster": "13–15 Uhr", "schnitt": "20,0", "tief": "19,0", "tief_h": 13}
+    assert tibber.analyse(heute, 15)["morgen"] is None  # Preise für morgen noch nicht da

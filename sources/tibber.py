@@ -29,7 +29,7 @@ def _window(prices, start, length, best=min, day_only=False):
     return h, avg
 
 
-def analyse(prices, hour, level=None):
+def analyse(prices, hour, level=None, morgen_ab=13):
     """prices: Liste ct/kWh je Stunde ab 0 Uhr heute (24 oder 48 Werte)."""
     cur = prices[hour]
     today = prices[:24]
@@ -60,18 +60,35 @@ def analyse(prices, hour, level=None):
         elif exp_h is not None and exp_h <= i < exp_h + 3:
             kind = "x"
         bars.append({"h": max(4, round((v - lo) / (hi - lo) * 100)), "k": kind})
+    # Ab 13 Uhr (Tibber veröffentlicht dann die Preise für morgen): Tiefstpreise des Folgetages
+    morgen = None
+    if hour >= morgen_ab and len(prices) >= 48:
+        tm = prices[24:48]
+        m_h, m_avg = _window(tm, 0, 2, min)
+        tief = min(tm)
+        morgen = {"fenster": f"{m_h}–{m_h + 2} Uhr", "schnitt": ct(m_avg),
+                  "tief": ct(tief), "tief_h": tm.index(tief)}
     return {
-        "now": ct(cur), "level": level,
+        "now": ct(cur), "level": level, "morgen": morgen,
         "cheap": f"{cheap_h}–{cheap_h + 2} Uhr" if cheap_h is not None else "–",
         "expensive": f"{exp_h}–{exp_h + 3} Uhr" if exp_h is not None else "–",
         "bars": bars, "rec": rec, "rec_sub": rec_sub,
     }
 
 
+def _morgen_ab():
+    """Variable TIBBER_MORGEN_AB: ab dieser vollen Stunde die Preise für morgen zeigen (Standard 13)."""
+    try:
+        return int(env("TIBBER_MORGEN_AB") or 13)
+    except ValueError:
+        return 13
+
+
 def demo():
     pr = [24.1, 23.6, 23.2, 23.0, 23.4, 25.9, 28.4, 33.8, 35.2, 32.0, 29.1, 26.4,
           24.0, 22.3, 21.9, 22.6, 27.5, 34.9, 38.6, 36.1, 31.2, 28.0, 26.3, 25.1]
-    d = analyse(pr + pr, now().hour)
+    morgen = [p - 3.5 if 11 <= i <= 15 else p + 1.0 for i, p in enumerate(pr)]
+    d = analyse(pr + morgen, now().hour, morgen_ab=_morgen_ab())
     d["demo"] = True
     return d
 
@@ -103,7 +120,7 @@ def fetch():
     if len(prices) < 24:
         return demo()
     t = now()
-    d = analyse(prices, t.hour, LEVEL.get(pi["current"]["level"]))
+    d = analyse(prices, t.hour, LEVEL.get(pi["current"]["level"]), morgen_ab=_morgen_ab())
     d["now"] = ct(pi["current"]["total"] * 100)
     d["demo"] = False
     return d
