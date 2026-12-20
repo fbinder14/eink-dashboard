@@ -8,7 +8,7 @@ Dieses Repo erzeugt per GitHub Actions regelmäßig drei Bilder für die OpenEPa
 | Schild | Datei | Größe | Inhalt |
 |---|---|---|---|
 | 7,5″ Küche | `kueche.jpg` | 800×480 | Termine (Google Kalender), Wetter, Strompreis (Tibber), Müllabfuhr |
-| 3,5″ Haustür | `haustuer.jpg` | 384×184 | Schultage 6:50–7:20: Straßenbahn-Abfahrten + Mütze/Schirm; sonst Müll + Wetter, ab 18 Uhr Müll für morgen bzw. Wetter morgen früh |
+| 3,5″ Haustür | `haustuer.jpg` | 384×184 | Schultage 6:50–7:20: Straßenbahn-Abfahrten + Mütze/Schirm; tagsüber Wetter + Strompreis; ab 18 Uhr bis 6:50 Müll bzw. Wetter für den Morgen |
 | 3,5″ Waschküche | `waschkueche.jpg` | 384×184 | Strompreis jetzt und Empfehlung, wann sich Waschen lohnt |
 
 Solange keine Zugangsdaten hinterlegt sind, laufen alle Bilder mit **Demodaten** (unten rechts steht dann „DEMO“).
@@ -85,9 +85,9 @@ Das Haustür-Schild hat drei Modi:
 
 | Modus | Wann | Inhalt |
 |---|---|---|
-| Schulweg | Schultage 6:50–7:20 Uhr | Nächste Abfahrten der Linie 6 ab Stadtbergen mit Echtzeit (Verspätung/Ausfall in Rot), unten Kleidungshinweis („Mütze + Handschuhe!“, „Schirm!“) und Temperatur, oben „Stand“-Uhrzeit |
-| Tag | sonst | Links Wetter, rechts Müll (rot nur, wenn etwas zu tun ist), unten Regenhinweis |
-| Abend | ab 18 Uhr | Müll fürs Rausstellen groß in Rot; ist morgen keine Abholung, das Wetter für morgen früh 7 Uhr mit Kleidungshinweis |
+| Schulweg | Schultage 6:50–7:20 Uhr | Nächste Abfahrten der Linie 6 ab Stadtbergen mit Echtzeit (Verspätung in Rot, ausfallende Bahnen rot und durchgestrichen), unten Kleidungshinweis („Mütze + Handschuhe!“, „Schirm!“) und Temperatur, oben „Stand“-Uhrzeit |
+| Tag | 6:50 (bzw. 7:20) bis 18 Uhr | Links Wetter, rechts Tibber-Strompreis jetzt mit Minimum und Maximum des Tages, unten Regenhinweis |
+| Abend | ab 18 Uhr bis 6:50 am nächsten Morgen | Müll fürs Rausstellen (bzw. am Abholtag „HEUTE“) groß in Rot; sonst das Wetter für den nächsten Morgen um 7 Uhr mit Kleidungshinweis, unten die nächste Abholung |
 
 **Schultage** = Montag bis Freitag ohne bayerische Feiertage, Buß- und Bettag und Schulferien.
 Die Ferien kommen von [OpenHolidays](https://openholidaysapi.org) (Rückfallebene: Tabelle in `sources/schultag.py`).

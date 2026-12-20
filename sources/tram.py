@@ -107,7 +107,7 @@ def demo():
                 {"zeit": _hm(basis + timedelta(minutes=m[0] + 2)), "plan": _hm(basis + timedelta(minutes=m[0])),
                  "plus": 2, "aus": False, "echtzeit": True, "ziel": "Friedberg West"},
                 {"zeit": _hm(basis + timedelta(minutes=m[1])), "plan": _hm(basis + timedelta(minutes=m[1])),
-                 "plus": 0, "aus": False, "echtzeit": True, "ziel": "Friedberg West"},
+                 "plus": 0, "aus": True, "echtzeit": True, "ziel": "Friedberg West"},
                 {"zeit": _hm(basis + timedelta(minutes=m[2])), "plan": _hm(basis + timedelta(minutes=m[2])),
                  "plus": 0, "aus": False, "echtzeit": False, "ziel": "Friedberg West"},
             ]}

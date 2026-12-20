@@ -58,6 +58,7 @@ def test_tibber_viertelstundenpreise(monkeypatch):
     assert len(d["bars"]) == 24
     assert d["expensive"] == "17–20 Uhr"
     assert d["rec"] == "Besser morgen ab 11 Uhr"
+    assert d["min"] == "22,0" and d["max"] == "30,0" and d["max_h"] == 17
 
 
 def test_tibber_ohne_preise_fuer_morgen(monkeypatch):
@@ -103,6 +104,7 @@ def test_wetter_open_meteo(monkeypatch):
     # Schulweg jetzt (15 Uhr: Heimweg vorbei, aber Regenwetter-Code) und morgen früh um 7
     assert d["jetzt"]["text"] == "Mütze + Handschuhe + Schirm!" and d["jetzt"]["rot"] is True
     assert d["morgen"]["temp"] == "0°" and d["morgen"]["hilo"] == "4° / 0°"
+    assert d["morgen"]["wann"] == "Morgen früh"
 
 
 def test_kleidung():
@@ -291,7 +293,9 @@ def test_haustuer_modus(monkeypatch):
     monkeypatch.setattr(schultag, "_ferien_online", lambda j: schultag.FERIEN_TABELLE)
     def modus(s):
         return render.haustuer_modus(datetime.fromisoformat(s).replace(tzinfo=TZ))
-    assert modus("2026-12-21T06:49") == "tag"
+    assert modus("2026-12-21T06:49") == "abend"     # Müll bis zum Schulweg-Fenster
+    assert modus("2026-12-26T06:30") == "abend"
+    assert modus("2026-12-26T06:50") == "tag"
     assert modus("2026-12-21T06:50") == "schulweg"
     assert modus("2026-12-21T07:19") == "schulweg"
     assert modus("2026-12-21T07:20") == "tag"

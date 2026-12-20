@@ -57,16 +57,18 @@ def _uhrzeit(text, std):
 
 
 def haustuer_modus(t):
-    """schulweg (Schultag, SCHULWEG_VON bis SCHULWEG_BIS), abend (ab ABEND_AB) oder tag.
+    """schulweg (Schultag, SCHULWEG_VON bis SCHULWEG_BIS), abend (ab ABEND_AB bis SCHULWEG_VON am
+    nächsten Morgen) oder tag.
     HAUSTUER_MODUS erzwingt einen Modus (zum Testen)."""
     fest = env("HAUSTUER_MODUS").lower()
     if fest in ("schulweg", "tag", "abend"):
         return fest
     minute = t.hour * 60 + t.minute
-    if (_uhrzeit(env("SCHULWEG_VON"), "6:50") <= minute < _uhrzeit(env("SCHULWEG_BIS"), "7:20")
-            and schultag.ist_schultag(t.date())):
+    von = _uhrzeit(env("SCHULWEG_VON"), "6:50")
+    if von <= minute < _uhrzeit(env("SCHULWEG_BIS"), "7:20") and schultag.ist_schultag(t.date()):
         return "schulweg"
-    if minute >= _uhrzeit(env("ABEND_AB"), "18:00"):
+    # Müll nur abends und nachts bis zum Schulweg-Fenster (auch an freien Tagen bis dahin)
+    if minute >= _uhrzeit(env("ABEND_AB"), "18:00") or minute < von:
         return "abend"
     return "tag"
 

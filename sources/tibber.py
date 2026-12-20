@@ -65,6 +65,10 @@ def analyse(prices, hour, level=None):
         "cheap": f"{cheap_h}–{cheap_h + 2} Uhr" if cheap_h is not None else "–",
         "expensive": f"{exp_h}–{exp_h + 3} Uhr" if exp_h is not None else "–",
         "bars": bars, "rec": rec, "rec_sub": rec_sub,
+        # Tagesspanne (Stundenmittel) für die Haustür
+        "min": ct(min(today)), "min_h": today.index(min(today)),
+        "max": ct(max(today)), "max_h": today.index(max(today)),
+        "teuer": level in ("teuer", "sehr teuer"),
     }
 
 

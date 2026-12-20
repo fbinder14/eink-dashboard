@@ -35,6 +35,9 @@ body{zoom:{{ zoom }}}
 .m.long{font-size:22px}
 .m2{font-size:15px;font-weight:500;line-height:1.2;margin-top:3px}
 .pill{padding:0 6px}
+.m.big{font-size:40px;margin:2px 0 4px}.m.big small{font-size:17px;font-weight:700}
+.mm{display:flex;gap:14px;font-size:15px;font-weight:500;border-top:2px solid #000;padding-top:4px}
+.mm b{font-size:20px;font-weight:800}.mm i{font-style:normal;font-size:13px}
 .badge{align-self:flex-start;font-size:13px;font-weight:800;padding:0 6px;margin-bottom:2px}
 </style></head><body>
 <div class="p sm">
@@ -58,19 +61,19 @@ body{zoom:{{ zoom }}}
  {% endif %}
  <div class="ft{{ ' rb' if j.rot }}">{% if j.symbol %}{{ ic.hint(j.symbol) }}{% endif %}<b>{{ j.text }}</b><span class="sp"></span><span class="t">{{ j.temp }}</span></div>
 
-{% elif modus == "abend" and d and d.badge == "HEUTE ABEND" %}
+{% elif modus == "abend" and d and d.badge in ("HEUTE ABEND", "HEUTE") %}
  <div class="body">
-  <div class="ic">{{ ic.bin(red=True) }}<span class="r">HEUTE ABEND</span></div>
-  <div class="tx"><div class="k">Bitte rausstellen</div><div class="m{{ ' long' if d.main|length > 12 }} r">{{ d.main }}</div><div class="m2">{{ d.sub1 }}{% if d.sub2 %}<br>{{ d.sub2 }}{% endif %}</div></div>
+  <div class="ic">{{ ic.bin(red=True) }}<span class="r">{{ d.badge }}</span></div>
+  <div class="tx"><div class="k">{{ "Bitte rausstellen" if d.badge == "HEUTE ABEND" else d.head }}</div><div class="m{{ ' long' if d.main|length > 12 }} r">{{ d.main }}</div><div class="m2">{{ d.sub1 }}{% if d.sub2 %}<br>{{ d.sub2 }}{% endif %}</div></div>
  </div>
  {% set mo = wx.morgen %}
- <div class="ft">{% if mo %}<span>Morgen 7 Uhr</span><b>{{ mo.temp }}</b><span class="sp"></span><span class="{{ 'rb pill' if mo.rot }}">{{ mo.text }}</span>{% else %}<span>{{ head.weekday }}, {{ head.date }}</span>{% endif %}</div>
+ <div class="ft">{% if mo %}<span>{{ mo.wann|replace(" früh", "") }} 7 Uhr</span><b>{{ mo.temp }}</b><span class="sp"></span><span class="{{ 'rb pill' if mo.rot }}">{{ mo.text }}</span>{% else %}<span>{{ head.weekday }}, {{ head.date }}</span>{% endif %}</div>
 
 {% elif modus == "abend" and wx.morgen %}
  {% set mo = wx.morgen %}
  <div class="body">
   <div class="wx">{{ ic.weather(mo.icon) }}<div class="t">{{ mo.temp }}</div><div class="s">{{ mo.hilo }}</div></div>
-  <div class="tx"><div class="k">Morgen früh, 7 Uhr</div><div class="m{{ ' long' if mo.desc|length > 12 }}">{{ mo.desc }}</div>
+  <div class="tx"><div class="k">{{ mo.wann }}, 7 Uhr</div><div class="m{{ ' long' if mo.desc|length > 12 }}">{{ mo.desc }}</div>
    <div class="m2{{ ' r' if mo.rot }}" style="font-size:20px;font-weight:800">{{ mo.text }}</div></div>
  </div>
  <div class="ft"><span>Müll:</span>{% if d %}<b style="font-size:18px">{{ d.main }}</b><span>{{ d.sub1 }}</span>{% else %}<span>keine Termine</span>{% endif %}</div>
@@ -79,10 +82,9 @@ body{zoom:{{ zoom }}}
  <div class="body">
   <div class="wx">{{ ic.weather(wx.icon) }}<div class="t">{{ wx.temp }}</div><div class="s">{{ wx.hilo }}</div></div>
   <div class="tx">
-   {% if d %}{% if d.badge %}<span class="badge rb">{{ d.badge }}</span>{% endif %}
-   <div class="k">{{ d.head }}</div><div class="m{{ ' long' if d.main|length > 12 }}{{ ' r' if d.badge }}">{{ d.main }}</div>
-   <div class="m2">{{ d.sub1 }}{% if d.sub2 %}<br>{{ d.sub2 }}{% endif %}</div>
-   {% else %}<div class="k">Müllabfuhr</div><div class="m">Keine Termine</div>{% endif %}
+   <div class="k">Strom jetzt{% if el.level %} · {{ el.level }}{% endif %}</div>
+   <div class="m big{{ ' r' if el.teuer }}">{{ el.now }} <small>ct/kWh</small></div>
+   <div class="mm"><span>Min <b>{{ el.min }}</b> ct <i>{{ el.min_h }} Uhr</i></span><span>Max <b>{{ el.max }}</b> ct <i>{{ el.max_h }} Uhr</i></span></div>
   </div>
  </div>
  <div class="ft{{ ' rb' if wx.umbrella }}">{% if wx.umbrella %}{{ ic.hint("rain") }}{% endif %}<b>{{ wx.kurz }}</b><span class="sp"></span><span>{{ head.tag }}</span></div>
