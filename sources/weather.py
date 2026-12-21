@@ -61,6 +61,7 @@ def demo():
         "kurz": "Regen ab 15 Uhr", "demo": True,
         "jetzt": {"temp": "−1°", "icon": "cloud", **kleidung(-1, 20, 3)},
         "morgen": {"temp": "−3°", "icon": "snow", "hilo": "2° / −4°", "desc": "leichter Schnee",
+                   "wann": "Heute früh" if now().hour < 7 else "Morgen früh",
                    **kleidung(-3, 60, 71)},
     }
 
@@ -125,8 +126,10 @@ def fetch():
     regen_jetzt = max([hourly["precipitation_probability"][i] or 0 for i in bis14] or [0])
     jetzt = {"temp": _deg(cur["temperature_2m"]), "icon": icon,
              **kleidung(cur["temperature_2m"], regen_jetzt, cur["weather_code"])}
-    # Morgen früh um 7 Uhr (für den Abend)
-    morgen_tag = (t + timedelta(days=1)).strftime("%Y-%m-%d")
+    # Nächster Morgen um 7 Uhr (abends: morgen; vor 7 Uhr: heute)
+    frueh_heute = t.hour < 7
+    morgen_tag = (t if frueh_heute else t + timedelta(days=1)).strftime("%Y-%m-%d")
+    tag_idx = 0 if frueh_heute else 1
     stamp7 = f"{morgen_tag}T07:00"
     morgen = None
     if stamp7 in times:
@@ -135,8 +138,9 @@ def fetch():
         code7 = hourly["weather_code"][i7]
         icon7, desc7 = CODES.get(code7, ("cloud", "bewölkt"))
         morgen = {"temp": _deg(hourly["temperature_2m"][i7]), "icon": icon7, "desc": desc7,
-                  "hilo": f"{_deg(daily['temperature_2m_max'][1])} / {_deg(daily['temperature_2m_min'][1])}"
-                  if len(daily["temperature_2m_max"]) > 1 else "",
+                  "hilo": f"{_deg(daily['temperature_2m_max'][tag_idx])} / {_deg(daily['temperature_2m_min'][tag_idx])}"
+                  if len(daily["temperature_2m_max"]) > tag_idx else "",
+                  "wann": "Heute früh" if frueh_heute else "Morgen früh",
                   **kleidung(hourly["temperature_2m"][i7], regen_m, code7)}
     return {
         "jetzt": jetzt, "morgen": morgen,
