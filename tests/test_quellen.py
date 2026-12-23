@@ -349,6 +349,20 @@ def test_tram_abfahrten(monkeypatch):
     assert d["fehler"] == "" and d["linie"] == "6"
 
 
+def test_tram_gekuerzte_antwort(monkeypatch):
+    """Die Auskunft liefert manchmal nur wenige Fahrten: erneut fragen, längste Liste behalten."""
+    monkeypatch.setenv("JETZT", "2026-12-21T07:01")
+    monkeypatch.setenv("TRAM_HALT_ID", "de:2")
+    voll = [_ev(f"2026-12-21T06:{m}:00Z") for m in (10, 15, 20, 25, 30, 35)]
+    antworten = [voll[:2], voll[:1], voll]
+    monkeypatch.setattr(tram, "_get", lambda url, params: {"stopEvents": antworten.pop(0)})
+    assert [x["zeit"] for x in tram.fetch()["abfahrten"]] == ["7:10", "7:15", "7:20", "7:25", "7:30"]
+    assert antworten == []
+
+    monkeypatch.setattr(tram, "_get", lambda url, params: {"stopEvents": voll[:2]})   # bleibt kurz
+    assert len(tram.fetch()["abfahrten"]) == 2
+
+
 def test_tram_fehler(monkeypatch):
     def kaputt(*a, **k):
         raise OSError("kein Netz")
