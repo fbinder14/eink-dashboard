@@ -260,7 +260,9 @@ def summarize_waste(pickups, t):
         b = rest[0]
         door = {"badge": "", "head": "Nächste Abholung", "main": b["n"], "sub1": b["d"],
                 "sub2": f"Danach: {rest[1]['n']} {rest[1]['d']}" if len(rest) > 1 else ""}
-    return {"bins": bins[:4], "door": door}
+    # Küche: nur Abholungen der laufenden Kalenderwoche (Montag bis Sonntag)
+    week = [b for b in bins if b["date"].isocalendar()[:2] == t.date().isocalendar()[:2]]
+    return {"bins": bins[:4], "week": week, "door": door}
 
 
 def demo_waste():
