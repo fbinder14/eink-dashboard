@@ -45,6 +45,11 @@ body{zoom:{{ zoom }}}
 .m.big{font-size:40px;margin:2px 0 4px}.m.big small{font-size:17px;font-weight:700}
 .mm{display:flex;gap:14px;font-size:15px;font-weight:500;border-top:2px solid #000;padding-top:4px}
 .mm b{font-size:20px;font-weight:800}.mm i{font-style:normal;font-size:13px}
+/* Wetter: Schrift 30 % größer als der Rest */
+.wx .t{font-size:44px}.wx .s{font-size:18px}
+.wt .k{font-size:20px;line-height:1.1}.wt .m{font-size:39px}.wt .m.long{font-size:29px}
+.wt .m2{font-size:26px;font-weight:800;line-height:1.05}
+.ft.wf{height:46px}.ft.wf b{font-size:29px}.ft.wf span{font-size:22px}
 .badge{align-self:flex-start;font-size:13px;font-weight:800;padding:0 6px;margin-bottom:2px}
 </style></head><body>
 <div class="p sm">
@@ -93,8 +98,8 @@ body{zoom:{{ zoom }}}
  {% set mo = wx.morgen %}
  <div class="body">
   <div class="wx">{{ ic.weather(mo.icon) }}<div class="t">{{ mo.temp }}</div><div class="s">{{ mo.hilo }}</div></div>
-  <div class="tx"><div class="k">{{ mo.wann }}, 7 Uhr</div><div class="m{{ ' long' if mo.desc|length > 12 }}">{{ mo.desc }}</div>
-   <div class="m2{{ ' r' if mo.rot }}" style="font-size:20px;font-weight:800">{{ mo.text }}</div></div>
+  <div class="tx wt"><div class="k">{{ mo.wann }}, 7 Uhr</div><div class="m{{ ' long' if mo.desc|length > 12 }}">{{ mo.desc }}</div>
+   <div class="m2{{ ' r' if mo.rot }}">{{ mo.text }}</div></div>
  </div>
  <div class="ft"><span>Müll:</span>{% if d %}<b style="font-size:18px">{{ d.main }}</b><span>{{ d.sub1 }}</span>{% else %}<span>keine Termine</span>{% endif %}</div>
 
@@ -107,7 +112,7 @@ body{zoom:{{ zoom }}}
    <div class="mm"><span>Min <b>{{ el.min }}</b> ct <i>{{ el.min_h }} Uhr</i></span><span>Max <b>{{ el.max }}</b> ct <i>{{ el.max_h }} Uhr</i></span></div>
   </div>
  </div>
- <div class="ft{{ ' rb' if wx.umbrella }}">{% if wx.umbrella %}{{ ic.hint("rain") }}{% endif %}<b>{{ wx.kurz }}</b><span class="sp"></span><span>{{ head.tag }}</span></div>
+ <div class="ft wf{{ ' rb' if wx.umbrella }}">{% if wx.umbrella %}{{ ic.hint("rain") }}{% endif %}<b>{{ wx.kurz }}</b><span class="sp"></span><span>{{ head.tag }}</span></div>
 {% endif %}
  {% if demo %}<span class="demo">DEMO</span>{% endif %}
 </div>
