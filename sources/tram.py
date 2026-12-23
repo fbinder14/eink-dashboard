@@ -101,7 +101,7 @@ def parse(d, c, t):
 def demo():
     t = now()
     basis = t.replace(second=0, microsecond=0)
-    m = [4, 14, 24]
+    m = [4, 14, 24, 34, 44]
     return {"linie": _cfg()["linie"], "richtung": _cfg()["richtung"], "fehler": "", "demo": True,
             "abfahrten": [
                 {"zeit": _hm(basis + timedelta(minutes=m[0] + 2)), "plan": _hm(basis + timedelta(minutes=m[0])),
@@ -109,6 +109,10 @@ def demo():
                 {"zeit": _hm(basis + timedelta(minutes=m[1])), "plan": _hm(basis + timedelta(minutes=m[1])),
                  "plus": 0, "aus": True, "echtzeit": True, "ziel": "Friedberg West"},
                 {"zeit": _hm(basis + timedelta(minutes=m[2])), "plan": _hm(basis + timedelta(minutes=m[2])),
+                 "plus": 0, "aus": False, "echtzeit": False, "ziel": "Friedberg West"},
+                {"zeit": _hm(basis + timedelta(minutes=m[3] + 3)), "plan": _hm(basis + timedelta(minutes=m[3])),
+                 "plus": 3, "aus": False, "echtzeit": True, "ziel": "Friedberg West"},
+                {"zeit": _hm(basis + timedelta(minutes=m[4])), "plan": _hm(basis + timedelta(minutes=m[4])),
                  "plus": 0, "aus": False, "echtzeit": False, "ziel": "Friedberg West"},
             ]}
 
@@ -125,7 +129,7 @@ def fetch():
             "depType": "stopEvents", "limit": 30, "useAllStops": 1,
             "itdDate": t.strftime("%Y%m%d"), "itdTime": t.strftime("%H%M"),
         })
-        res["abfahrten"] = parse(d, c, t)[:3]
+        res["abfahrten"] = parse(d, c, t)[:5]  # die nächste groß, vier unter „danach“
         if not res["abfahrten"]:
             res["fehler"] = "Keine Abfahrten gefunden"
     except Exception as e:  # noqa: BLE001

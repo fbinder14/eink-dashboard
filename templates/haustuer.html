@@ -15,9 +15,10 @@ body{zoom:{{ zoom }}}
 .first{flex:1;display:flex;flex-direction:column;justify-content:center}
 .first .z{font-size:60px;font-weight:800;line-height:.95;letter-spacing:-.5px}
 .first .s{font-size:17px;font-weight:700}
-.next{width:126px;border-left:2px solid #000;padding-left:12px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.next{flex:none;border-left:2px solid #000;padding-left:12px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.next .g{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-auto-columns:82px;gap:2px 8px}
 .next .l{font-size:14px;font-weight:600}
-.next .z{font-size:30px;font-weight:800;line-height:1.05}
+.next .z{white-space:nowrap;font-size:30px;font-weight:800;line-height:1.05}
 .next .z small{font-size:16px;font-weight:700}
 .x{text-decoration:line-through;text-decoration-thickness:3px}
 .err{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 14px}
@@ -53,7 +54,7 @@ body{zoom:{{ zoom }}}
    <div class="s{{ ' r' if a[0].aus or a[0].plus >= 2 }}">{% if a[0].aus %}fällt aus!{% elif a[0].plus >= 2 %}+{{ a[0].plus }} Min (Plan {{ a[0].plan }}){% elif a[0].echtzeit %}pünktlich{% else %}laut Fahrplan{% endif %}</div>
   </div>
   {% if a|length > 1 %}<div class="next"><div class="l">danach</div>
-   {% for x in a[1:3] %}<div class="z{{ ' r' if x.aus or x.plus >= 2 }}">{% if x.aus %}<span class="x">{{ x.zeit }}</span> <small>aus</small>{% else %}{{ x.zeit }}{% if x.plus >= 2 %} <small>+{{ x.plus }}</small>{% endif %}{% endif %}</div>{% endfor %}
+   <div class="g">{% for x in a[1:5] %}<div class="z{{ ' r' if x.aus or x.plus >= 2 }}">{% if x.aus %}<span class="x">{{ x.zeit }}</span> <small>aus</small>{% else %}{{ x.zeit }}{% if x.plus >= 2 %} <small>+{{ x.plus }}</small>{% endif %}{% endif %}</div>{% endfor %}</div>
   </div>{% endif %}
  </div>
  {% else %}

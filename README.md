@@ -90,7 +90,7 @@ Das Haustür-Schild hat drei Modi:
 
 | Modus | Wann | Inhalt |
 |---|---|---|
-| Schulweg | Schultage 6:50–7:20 Uhr | Nächste Abfahrten der Linie 6 ab Stadtbergen mit Echtzeit (Verspätung in Rot, ausfallende Bahnen rot und durchgestrichen), unten Kleidungshinweis („Mütze + Handschuhe!“, „Schirm!“) und Temperatur, oben „Stand“-Uhrzeit |
+| Schulweg | Schultage 6:50–7:20 Uhr | Nächste Abfahrt der Linie 6 ab Stadtbergen groß, die vier danach in zwei Spalten, mit Echtzeit (Verspätung in Rot, ausfallende Bahnen rot und durchgestrichen), unten Kleidungshinweis („Mütze + Handschuhe!“, „Schirm!“) und Temperatur, oben „Stand“-Uhrzeit |
 | Tag | 6:50 (bzw. 7:20) bis 18 Uhr | Links Wetter, rechts Tibber-Strompreis jetzt mit Minimum und Maximum des Tages, unten Regenhinweis |
 | Abend | ab 18 Uhr bis 6:50 am nächsten Morgen | Müll fürs Rausstellen (bzw. am Abholtag „HEUTE“) groß in Rot; sonst das Wetter für den nächsten Morgen um 7 Uhr mit Kleidungshinweis, unten die nächste Abholung |
 
