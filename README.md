@@ -8,7 +8,7 @@ Dieses Repo erzeugt per GitHub Actions regelmäßig drei Bilder für die OpenEPa
 | Schild | Datei | Größe | Inhalt |
 |---|---|---|---|
 | 7,5″ Küche | `kueche.jpg` | 800×480 | Termine (Google Kalender), Wetter, Strompreis (Tibber), Müllabfuhr |
-| 3,5″ Haustür | `haustuer.jpg` | 384×184 | Schultage 6:50–7:20: Straßenbahn-Abfahrten + Mütze/Schirm; tagsüber Wetter + Strompreis; ab 18 Uhr bis 6:50 Müll bzw. Wetter für den Morgen |
+| 3,5″ Haustür | `haustuer.jpg` | 384×184 | Schultage 6:45–7:15: Straßenbahn-Abfahrten + Mütze/Schirm, 7:15–10:30: Fahrzeit zur Arbeit; sonst tagsüber Wetter + Strompreis; ab 18 Uhr bis 6:45 Müll bzw. Wetter für den Morgen |
 | 3,5″ Waschküche | `waschkueche.jpg` | 384×184 | Strompreis jetzt und Empfehlung, wann sich Waschen lohnt |
 
 Solange keine Zugangsdaten hinterlegt sind, laufen alle Bilder mit **Demodaten** (unten rechts steht dann „DEMO“).
@@ -86,13 +86,14 @@ Ab 12 Uhr am Vortag steht auf der Haustür „HEUTE ABEND“ in Rot.
 
 ### 7. Haustür: Schulweg mit Straßenbahn
 
-Das Haustür-Schild hat drei Modi:
+Das Haustür-Schild hat vier Modi:
 
 | Modus | Wann | Inhalt |
 |---|---|---|
-| Schulweg | Schultage 6:50–7:20 Uhr | Nächste Abfahrt der Linie 6 ab Stadtbergen groß, die vier danach in zwei Spalten, mit Echtzeit (Verspätung in Rot, ausfallende Bahnen rot und durchgestrichen), unten Kleidungshinweis („Mütze + Handschuhe!“, „Schirm!“) und Temperatur, oben „Stand“-Uhrzeit |
-| Tag | 6:50 (bzw. 7:20) bis 18 Uhr | Links Wetter, rechts Tibber-Strompreis jetzt mit Minimum und Maximum des Tages, unten Regenhinweis |
-| Abend | ab 18 Uhr bis 6:50 am nächsten Morgen | Müll fürs Rausstellen (bzw. am Abholtag „HEUTE“) groß in Rot; sonst das Wetter für den nächsten Morgen um 7 Uhr mit Kleidungshinweis, unten die nächste Abholung |
+| Schulweg | Schultage 6:45–7:15 Uhr | Nächste Abfahrt der Linie 6 ab Stadtbergen groß, die vier danach in zwei Spalten, mit Echtzeit (Verspätung in Rot, ausfallende Bahnen rot und durchgestrichen), unten Kleidungshinweis („Mütze + Handschuhe!“, „Schirm!“) und Temperatur, oben „Stand“-Uhrzeit |
+| Arbeitsweg | Schultage 7:15–10:30 Uhr (sobald eingerichtet, siehe Abschnitt 8) | Fahrzeit mit dem Auto bei aktuellem Verkehr, Abweichung von der üblichen Zeit, deutlich länger = rot; unten Kleidungshinweis und Temperatur |
+| Tag | 6:45 (bzw. 10:30) bis 18 Uhr | Links Wetter, rechts Tibber-Strompreis jetzt mit Minimum und Maximum des Tages, unten Regenhinweis |
+| Abend | ab 18 Uhr bis 6:45 am nächsten Morgen | Müll fürs Rausstellen (bzw. am Abholtag „HEUTE“) groß in Rot; sonst das Wetter für den nächsten Morgen um 7 Uhr mit Kleidungshinweis, unten die nächste Abholung |
 
 **Schultage** = Montag bis Freitag ohne bayerische Feiertage, Buß- und Bettag und Schulferien.
 Die Ferien kommen von [OpenHolidays](https://openholidaysapi.org) (Rückfallebene: Tabelle in `sources/schultag.py`).
@@ -103,7 +104,7 @@ Alles über Variablen einstellbar (keine Secrets nötig):
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `SCHULWEG_VON` / `SCHULWEG_BIS` | `6:50` / `7:20` | Zeitfenster des Schulweg-Modus |
+| `SCHULWEG_VON` / `SCHULWEG_BIS` | `6:45` / `7:15` | Zeitfenster des Schulweg-Modus |
 | `ABEND_AB` | `18:00` | Beginn des Abendmodus |
 | `TRAM_HALTESTELLE` | `Stadtbergen` | Name für die Haltestellensuche (das Log zeigt, welche gefunden wurde) |
 | `TRAM_HALT_ID` | – | genaue Haltestellen-ID, falls die Suche die falsche findet |
@@ -123,12 +124,36 @@ Sind keine Abfahrten abrufbar, steht das in Rot da, es werden nie erfundene Zeit
    Headern wie unten unter „Verlässlich aktualisieren“, nur montags bis freitags:
    - „Schulweg 1“: Stunde 6, Minuten 44, 47, 50, 53, 56, 59
    - „Schulweg 2“: Stunde 7, Minuten 2, 5, 8, 11, 14, 17, 20, 23
-   Ein Lauf dauert etwa 2 bis 3 Minuten, daher beginnen die Läufe vor 6:50. Der Lauf um 7:23 schaltet zurück
-   auf den Tagesmodus. In den Ferien laufen sie auch, ändern dann aber nichts.
+   Ein Lauf dauert etwa 2 bis 3 Minuten, daher beginnen die Läufe vor 6:45. Der Lauf um 7:14 schaltet auf
+   die Fahrzeit zur Arbeit um. In den Ferien laufen sie auch, ändern dann aber nichts.
 2. **Access Point**: beim Haustür-Schild das Intervall von `-30` auf **`3`** (Minimum) stellen. Das kostet kaum
    Batterie, denn das Schild zeichnet nur neu, wenn sich das Bild geändert hat (außerhalb des Fensters selten).
 
-### 8. Displaygröße (nur falls nötig)
+### 8. Haustür: Fahrzeit zur Arbeit (TomTom)
+
+1. Kostenloses Konto auf <https://developer.tomtom.com> anlegen (keine Kreditkarte nötig) und den API-Schlüssel kopieren.
+   Frei sind laut [Preisliste](https://docs.tomtom.com/pricing) 20.000 Routenabfragen im Monat, gebraucht werden rund 1.000.
+2. Drei **Secrets** anlegen (nicht als Variable, das Repo ist öffentlich):
+
+| Secret | Inhalt |
+|---|---|
+| `TOMTOM_KEY` | der API-Schlüssel |
+| `ARBEIT_START` | Koordinaten der Abfahrt, z. B. `48.1234, 10.1234` (Google Maps: Rechtsklick auf den Ort, Zahlen anklicken = kopiert) |
+| `ARBEIT_ZIEL` | Koordinaten der Arbeit, gleiches Format |
+
+3. **cron-job.org**: ein weiterer Cronjob „Arbeitsweg“ mit derselben URL und denselben Headern wie unten unter
+   „Verlässlich aktualisieren“, Zeitplan montags bis freitags alle 5 Minuten von 7 bis 10 Uhr (Crontab `*/5 7-10 * * 1-5`).
+
+Bis alle drei Secrets gesetzt sind, bleibt ab 7:15 Uhr der Tagesmodus. Zum Testen:
+*Actions → Bilder erzeugen → Run workflow* → Haustür-Ansicht `arbeit`.
+
+| Variable (optional) | Standard | Bedeutung |
+|---|---|---|
+| `ARBEIT_BIS` | `10:30` | Ende der Anzeige (Beginn = `SCHULWEG_BIS`) |
+| `ARBEIT_NORMAL` | `17` | übliche Fahrzeit in Minuten |
+| `ARBEIT_ROT_AB` | `5` | ab so vielen Minuten mehr als üblich wird die Anzeige rot |
+
+### 9. Displaygröße (nur falls nötig)
 
 Ist das 7,5″ ein älteres Modell mit 640×384, Variable `KUECHE_GROESSE` = `640x384` setzen.
 Das Layout wird dann passend verkleinert.
@@ -205,8 +230,8 @@ python render.py out
 python -m pytest -q        # Tests mit nachgebauten Antworten von Tibber, Open-Meteo und iCal
 ```
 
-Mit `JETZT=2026-12-07T18:30` lässt sich eine andere Uhrzeit simulieren, mit `HAUSTUER_MODUS=schulweg` (bzw. `tag`, `abend`)
-ein Modus erzwingen und mit `TRAM_DEMO=1` Beispiel-Abfahrten statt der echten verwenden.
+Mit `JETZT=2026-12-07T18:30` lässt sich eine andere Uhrzeit simulieren, mit `HAUSTUER_MODUS=schulweg` (bzw. `arbeit`, `tag`, `abend`)
+ein Modus erzwingen und mit `TRAM_DEMO=1` Beispiel-Abfahrten statt der echten, mit `ARBEIT_DEMO=26` eine Beispiel-Fahrzeit verwenden.
 
 ## Aufbau
 

@@ -19,6 +19,10 @@
 <svg width="52" height="52" viewBox="0 0 52 52"><rect x="3" y="3" width="46" height="46" rx="4" fill="none" stroke="#000" stroke-width="3"/><path d="M3 13h46" stroke="#000" stroke-width="3"/><circle cx="26" cy="31" r="12" fill="none" stroke="#000" stroke-width="3"/><path d="M17 33q4.5-4 9 0t9 0" fill="none" stroke="#ff0000" stroke-width="3"/><circle cx="10" cy="8" r="2" fill="#000"/></svg>
 {%- endmacro %}
 
+{% macro car(w=30, h=30, c="#fff") -%}
+<svg width="{{w}}" height="{{h}}" viewBox="0 0 30 30"><g fill="none" stroke="{{c}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21v-6l3.500-7.500h17L27 15v6zM3.500 15h23"/><path d="M6.500 21v4M23.500 21v4"/></g><circle cx="8.500" cy="18.200" r="1.500" fill="{{c}}"/><circle cx="21.500" cy="18.200" r="1.500" fill="{{c}}"/></svg>
+{%- endmacro %}
+
 {% macro tram(w=30, h=30, c="#fff") -%}
 <svg width="{{w}}" height="{{h}}" viewBox="0 0 30 30"><g fill="none" stroke="{{c}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h12M15 3v4"/><rect x="6" y="7" width="18" height="17" rx="3"/><path d="M6 15h18"/><path d="M9 24l-3 4M21 24l3 4"/></g><circle cx="10.5" cy="19.5" r="1.6" fill="{{c}}"/><circle cx="19.5" cy="19.5" r="1.6" fill="{{c}}"/></svg>
 {%- endmacro %}

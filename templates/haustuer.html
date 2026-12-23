@@ -23,6 +23,12 @@ body{zoom:{{ zoom }}}
 .x{text-decoration:line-through;text-decoration-thickness:3px}
 .err{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 14px}
 .err b{font-size:24px;font-weight:800;line-height:1.1}.err span{font-size:16px;font-weight:500}
+/* Arbeitsweg */
+.car .first{flex:none;padding-right:16px}
+.car .first .z{font-size:84px}.car .first .z small{font-size:30px;letter-spacing:0}
+.car .next{flex:1;gap:4px}
+.car .next b{font-size:40px;font-weight:800;line-height:1}
+.car .next span{font-size:18px;font-weight:600;line-height:1.1}
 /* Tag / Abend */
 .body{flex:1;display:grid;grid-template-columns:128px 1fr}
 .wx{display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:2px solid #000;gap:1px}
@@ -59,6 +65,19 @@ body{zoom:{{ zoom }}}
  </div>
  {% else %}
  <div class="err"><b class="r">{{ tram.fehler or "Keine Abfahrten" }}</b><span>Bitte in der App nachsehen.</span></div>
+ {% endif %}
+ <div class="ft{{ ' rb' if j.rot }}">{% if j.symbol %}{{ ic.hint(j.symbol) }}{% endif %}<b>{{ j.text }}</b><span class="sp"></span><span class="t">{{ j.temp }}</span></div>
+
+{% elif modus == "arbeit" %}
+ {% set j = wx.jetzt %}
+ <div class="hd">{{ ic.car() }}<span>Fahrzeit zur Arbeit</span><span class="sp"></span><i>Stand {{ head.stand }}</i></div>
+ {% if arbeit.fehler %}
+ <div class="err"><b class="r">{{ arbeit.fehler }}</b><span>Bitte in der App nachsehen.</span></div>
+ {% else %}
+ <div class="dep car">
+  <div class="first{{ ' r' if arbeit.rot }}"><div class="z">{{ arbeit.minuten }} <small>Min</small></div></div>
+  <div class="next">{% if arbeit.plus > 0 %}<b class="{{ 'r' if arbeit.rot }}">+{{ arbeit.plus }} Min</b><span>länger als üblich ({{ arbeit.normal }})</span>{% else %}<b>Freie Fahrt</b><span>üblich {{ arbeit.normal }} Min</span>{% endif %}</div>
+ </div>
  {% endif %}
  <div class="ft{{ ' rb' if j.rot }}">{% if j.symbol %}{{ ic.hint(j.symbol) }}{% endif %}<b>{{ j.text }}</b><span class="sp"></span><span class="t">{{ j.temp }}</span></div>
 

@@ -6,13 +6,14 @@ Ohne gesetzte Zugangsdaten (Umgebungsvariablen) werden Demodaten verwendet.
 """
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from sources import ical, schultag, tibber, tram, weather
+from sources import arbeitsweg, ical, schultag, tibber, tram, weather
 from sources.util import MONATE, WOCHENTAGE, env, now
 
 ROOT = Path(__file__).resolve().parent
@@ -57,16 +58,24 @@ def _uhrzeit(text, std):
 
 
 def haustuer_modus(t):
-    """schulweg (Schultag, SCHULWEG_VON bis SCHULWEG_BIS), abend (ab ABEND_AB bis SCHULWEG_VON am
+    """schulweg (Schultag, SCHULWEG_VON bis SCHULWEG_BIS), arbeit (Schultag, danach bis ARBEIT_BIS,
+    nur mit TomTom-Zugang), abend (ab ABEND_AB bis SCHULWEG_VON am
     nächsten Morgen) oder tag.
     HAUSTUER_MODUS erzwingt einen Modus (zum Testen)."""
     fest = env("HAUSTUER_MODUS").lower()
-    if fest in ("schulweg", "tag", "abend"):
+    if fest in ("schulweg", "tag", "abend", "arbeit"):
         return fest
+    # Vom Start des Laufs bis zum fertigen Bild vergeht rund eine Minute: Der Lauf um 6:44 zeigt schon den Stand ab 6:45.
+    t += timedelta(minutes=1)
     minute = t.hour * 60 + t.minute
-    von = _uhrzeit(env("SCHULWEG_VON"), "6:50")
-    if von <= minute < _uhrzeit(env("SCHULWEG_BIS"), "7:20") and schultag.ist_schultag(t.date()):
+    von = _uhrzeit(env("SCHULWEG_VON"), "6:45")
+    bis = _uhrzeit(env("SCHULWEG_BIS"), "7:15")
+    if von <= minute < bis and schultag.ist_schultag(t.date()):
         return "schulweg"
+    if bis <= minute < _uhrzeit(env("ARBEIT_BIS"), "10:30") and schultag.ist_schultag(t.date()):
+        if arbeitsweg.eingerichtet() or env("ARBEIT_DEMO"):
+            return "arbeit"
+        print("Haustür: Fahrzeit noch nicht eingerichtet (TOMTOM_KEY, ARBEIT_START, ARBEIT_ZIEL), zeige Tagesmodus")
     # Müll nur abends und nachts bis zum Schulweg-Fenster (auch an freien Tagen bis dahin)
     if minute >= _uhrzeit(env("ABEND_AB"), "18:00") or minute < von:
         return "abend"
@@ -80,6 +89,7 @@ def context():
     print(f"Haustür: Modus {modus}")
     return {
         "modus": modus, "tram": tram.fetch() if modus == "schulweg" else None,
+        "arbeit": arbeitsweg.fetch() if modus == "arbeit" else None,
         "head": {
             "weekday": WOCHENTAGE[t.weekday()],
             "date": f"{t.day}. {MONATE[t.month - 1]} {t.year}",
@@ -98,6 +108,9 @@ def report_sources(ctx):
     names = {"wx": "Wetter (BREITE/LAENGE)", "el": "Tibber (TIBBER_TOKEN)",
              "cal": "Google Kalender (GCAL_ICS_URLS)", "waste": "Müllabfuhr (MUELL_… oder WASTE_ICS_URL)"}
     lines = [f"- {label}: {'Demodaten (Secret fehlt oder Abruf fehlgeschlagen)' if ctx[key].get('demo') else 'echte Daten'}" for key, label in names.items()]
+    lines.append("- Fahrzeit zur Arbeit (TOMTOM_KEY, ARBEIT_START, ARBEIT_ZIEL): "
+                 + ("eingerichtet" if arbeitsweg.eingerichtet() else "Secrets fehlen")
+                 + (f", {ctx['arbeit']['fehler']}" if ctx["arbeit"] and ctx["arbeit"]["fehler"] else ""))
     print("Datenquellen:\n" + "\n".join(lines))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
