@@ -198,6 +198,21 @@ def test_muell(monkeypatch):
     assert d["demo"] is False
     assert d["door"]["badge"] == "HEUTE ABEND" and d["door"]["main"] == "Papier"
     assert [b["n"] for b in d["bins"]] == ["Papier", "Restmüll", "Gelber Sack"]
+    assert [b["n"] for b in d["week"]] == ["Papier"]  # Küche: nur laufende Kalenderwoche
+
+
+@pytest.mark.parametrize("jetzt, erwartet", [
+    ("2026-12-21T08:00", ["Restmüll", "Bio"]),   # Montag: Dienstag und Sonntag derselben Woche
+    ("2026-12-22T12:00", ["Bio"]),               # Abholtag ab 12 Uhr: erledigt
+    ("2026-12-27T18:00", []),                    # Sonntag: Abholung am Montag zählt zur nächsten Woche
+    ("2026-12-28T08:00", ["Papier", "Gelber Sack"]),  # KW 53 über den Jahreswechsel
+])
+def test_muell_kueche_nur_aktuelle_woche(jetzt, erwartet):
+    from datetime import date, datetime
+    termine = [(date(2026, 12, 22), "Restmüll"), (date(2026, 12, 27), "Bio"),
+               (date(2026, 12, 28), "Papier"), (date(2027, 1, 2), "Gelber Sack"), (date(2027, 1, 5), "Restmüll")]
+    d = ical.summarize_waste(termine, datetime.fromisoformat(jetzt).replace(tzinfo=ical.TZ))
+    assert [b["n"] for b in d["week"]] == erwartet
 
 
 class CTraceAntwort:

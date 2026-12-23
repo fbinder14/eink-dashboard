@@ -83,6 +83,8 @@ Anderer C-Trace-Betrieb als Landkreis Augsburg: Variable `MUELL_DIENST` (z. B. `
 Ist `WASTE_ICS_URL` gesetzt, hat sie Vorrang.
 Erkannt werden Papier, Gelber Sack/Wertstoff, Restmüll und Bio anhand des Termintitels.
 Ab 12 Uhr am Vortag steht auf der Haustür „HEUTE ABEND“ in Rot.
+Die Küche zeigt nur Abholungen der laufenden Kalenderwoche (Montag bis Sonntag), sonst
+„Diese Woche steht keine Abholung an“. Eine Abholung am Montag erscheint dort also erst am Montag.
 
 ### 7. Haustür: Schulweg mit Straßenbahn
 

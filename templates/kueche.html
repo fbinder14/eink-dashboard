@@ -84,8 +84,9 @@ body{zoom:{{ zoom }}}
  </section>
 
  <section class="mu">
-  <div class="lbl">Müllabfuhr <i>Abfallkalender</i></div>
-  <div class="bins">{% for b in waste.bins %}<div class="bin{{ ' hot' if b.hot }}"><b>{{ b.n }}</b><span>{{ b.d }}</span></div>{% endfor %}</div>
+  <div class="lbl">Müllabfuhr <i>diese Woche</i></div>
+  {% if waste.week %}<div class="bins">{% for b in waste.week %}<div class="bin{{ ' hot' if b.hot }}"><b>{{ b.n }}</b><span>{{ b.d }}</span></div>{% endfor %}</div>
+  {% else %}<div class="empty">Diese Woche steht keine Abholung an</div>{% endif %}
   {% if demo %}<span class="demo">DEMODATEN</span>{% endif %}
  </section>
 </div>
