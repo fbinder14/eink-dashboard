@@ -1,7 +1,7 @@
 {% import "icons.html" as ic %}<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="panel.css"><style>
 body{zoom:{{ zoom }}}
-.big{width:800px;height:480px;display:grid;grid-template-columns:300px 500px;grid-template-rows:58px 150px 142px 130px}
+.big{width:800px;height:480px;display:grid;grid-template-columns:300px 500px;grid-template-rows:58px 172px 142px 108px}
 .hd{grid-column:1/3;background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
 .hd .d{display:flex;align-items:baseline;gap:12px}
 .hd .wd{font-size:34px;font-weight:800}
@@ -27,12 +27,13 @@ body{zoom:{{ zoom }}}
 .mo{font-size:14px;font-weight:500;white-space:nowrap;line-height:1.15}
 .mo b{font-weight:700}
 .now{display:flex;align-items:center;gap:6px}
-.deg{font-size:46px;font-weight:800;line-height:.9}
-.wx .hi{font-size:14px;font-weight:600;line-height:1.2;margin-top:4px}
-.hrs{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;font-size:13px;line-height:1.1;font-weight:600}
-.hrs b{display:block;font-size:19px;font-weight:700;margin:2px 0}
-.hrs small{font-size:12px;font-weight:500}
-.warn{margin-top:5px;font-size:13.5px;font-weight:700;padding:1px 7px;align-self:flex-start}
+.deg{font-size:60px;font-weight:800;line-height:.9}
+.wx{grid-template-rows:auto auto 1fr}
+.wx .hi{grid-column:1/3;font-size:18px;font-weight:600;line-height:1.2;margin-top:5px;white-space:nowrap}
+.hrs{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;font-size:17px;line-height:1.1;font-weight:600}
+.hrs b{display:block;font-size:25px;font-weight:700;margin:1px 0}
+.hrs small{font-size:16px;font-weight:500}
+.warn{display:inline-block;margin-top:4px;font-size:17.5px;line-height:1.15;font-weight:700;padding:1px 8px}
 .pr{font-size:42px;font-weight:800;line-height:.9;letter-spacing:-1px}
 .pr small{font-size:16px;font-weight:600;letter-spacing:0;margin-left:3px}
 .lv{display:inline-block;margin-top:5px;font-size:13px;font-weight:700;border:2px solid #000;padding:0 6px}
@@ -63,14 +64,9 @@ body{zoom:{{ zoom }}}
 
  <section class="wx">
   <div class="lbl">Wetter <i>{{ wx.ort }}</i></div>
-  <div>
-   <div class="now">{{ ic.weather(wx.icon) }}<span class="deg">{{ wx.temp }}</span></div>
-   <div class="hi">{{ wx.hilo }} · {{ wx.desc }}<br>{{ wx.wind }}</div>
-  </div>
-  <div style="display:flex;flex-direction:column">
-   <div class="hrs">{% for h, t, r in wx.hours %}<div>{{ h }} Uhr<b>{{ t }}</b><small>{{ r }}</small></div>{% endfor %}</div>
-   {% if wx.warn %}<div class="warn rb">{{ wx.warn }}</div>{% endif %}
-  </div>
+  <div class="now">{{ ic.weather(wx.icon) }}<span class="deg">{{ wx.temp }}</span></div>
+  <div class="hrs">{% for h, t, r in wx.hours %}<div>{{ h }} Uhr<b>{{ t }}</b><small>{{ r }}</small></div>{% endfor %}</div>
+  <div class="hi">{{ wx.hilo }} · {{ wx.desc }} · {{ wx.wind }}{% if wx.warn %}<br><span class="warn rb">{{ wx.warn }}</span>{% endif %}</div>
  </section>
 
  <section class="el">
