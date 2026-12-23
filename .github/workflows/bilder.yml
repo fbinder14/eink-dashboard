@@ -13,6 +13,11 @@ on:
         description: "Auch während der Nachtruhe neue Bilder veröffentlichen"
         type: boolean
         default: false
+      haustuer_modus:
+        description: "Haustür-Ansicht zum Testen erzwingen (gilt bis zum nächsten Lauf)"
+        type: choice
+        options: ["", "schulweg", "arbeit", "tag", "abend"]
+        default: ""
   push:
     branches: [main]
   pull_request:
@@ -131,6 +136,14 @@ jobs:
           SCHULWEG_VON: ${{ vars.SCHULWEG_VON }}
           SCHULWEG_BIS: ${{ vars.SCHULWEG_BIS }}
           ABEND_AB: ${{ vars.ABEND_AB }}
+          HAUSTUER_MODUS: ${{ inputs.haustuer_modus }}
+          # Haustür: Fahrzeit zur Arbeit (TomTom)
+          TOMTOM_KEY: ${{ secrets.TOMTOM_KEY }}
+          ARBEIT_START: ${{ secrets.ARBEIT_START }}
+          ARBEIT_ZIEL: ${{ secrets.ARBEIT_ZIEL }}
+          ARBEIT_BIS: ${{ vars.ARBEIT_BIS }}
+          ARBEIT_NORMAL: ${{ vars.ARBEIT_NORMAL }}
+          ARBEIT_ROT_AB: ${{ vars.ARBEIT_ROT_AB }}
           SCHULFREI: ${{ vars.SCHULFREI }}
           TRAM_HALTESTELLE: ${{ vars.TRAM_HALTESTELLE }}
           TRAM_HALT_ID: ${{ vars.TRAM_HALT_ID }}

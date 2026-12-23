@@ -9,7 +9,7 @@ import icalendar
 import pytest
 from PIL import Image
 
-from sources import ical, schultag, tibber, tram, weather
+from sources import arbeitsweg, ical, schultag, tibber, tram, weather
 from sources.util import TZ
 
 JETZT = "2026-12-17T15:10"
@@ -293,12 +293,19 @@ def test_haustuer_modus(monkeypatch):
     monkeypatch.setattr(schultag, "_ferien_online", lambda j: schultag.FERIEN_TABELLE)
     def modus(s):
         return render.haustuer_modus(datetime.fromisoformat(s).replace(tzinfo=TZ))
-    assert modus("2026-12-21T06:49") == "abend"     # Müll bis zum Schulweg-Fenster
+    assert modus("2026-12-21T06:43") == "abend"     # Müll bis zum Schulweg-Fenster
     assert modus("2026-12-26T06:30") == "abend"
-    assert modus("2026-12-26T06:50") == "tag"
-    assert modus("2026-12-21T06:50") == "schulweg"
-    assert modus("2026-12-21T07:19") == "schulweg"
-    assert modus("2026-12-21T07:20") == "tag"
+    assert modus("2026-12-26T06:45") == "tag"
+    assert modus("2026-12-21T06:44") == "schulweg"
+    assert modus("2026-12-21T07:13") == "schulweg"
+    assert modus("2026-12-21T07:14") == "tag"      # TomTom nicht eingerichtet
+    for k, v in {"TOMTOM_KEY": "k", "ARBEIT_START": "48.1, 10.1", "ARBEIT_ZIEL": "48.2, 10.2"}.items():
+        monkeypatch.setenv(k, v)
+    assert modus("2026-12-21T07:13") == "schulweg"
+    assert modus("2026-12-21T07:14") == "arbeit"
+    assert modus("2026-12-21T10:28") == "arbeit"
+    assert modus("2026-12-21T10:30") == "tag"
+    assert modus("2026-12-28T08:00") == "tag"      # Ferien
     assert modus("2026-12-26T07:05") == "tag"      # Samstag/Feiertag
     assert modus("2026-12-28T07:05") == "tag"      # Ferien
     assert modus("2026-12-21T18:00") == "abend"
@@ -357,10 +364,46 @@ def test_tram_fehler(monkeypatch):
     assert d["abfahrten"] == [] and d["fehler"]
 
 
+def _route(sekunden, status=200):
+    return type("R", (), {"status_code": status, "json": lambda self: {
+        "routes": [{"summary": {"travelTimeInSeconds": sekunden, "trafficDelayInSeconds": 60}}]}})()
+
+
+def test_arbeitsweg(monkeypatch, capsys):
+    for k, v in {"TOMTOM_KEY": "geheim", "ARBEIT_START": "48.11, 10.12", "ARBEIT_ZIEL": "(48.21,10.22)"}.items():
+        monkeypatch.setenv(k, v)
+    aufrufe = []
+
+    def get(url, params=None, **k):
+        aufrufe.append((url, params))
+        return _route(26 * 60 + 10)
+    monkeypatch.setattr(arbeitsweg.requests, "get", get)
+    d = arbeitsweg.fetch()
+    assert aufrufe[0][0].endswith("/calculateRoute/48.11,10.12:48.21,10.22/json")
+    assert aufrufe[0][1]["traffic"] == "true"
+    assert (d["minuten"], d["plus"], d["rot"]) == (26, 9, True)
+    assert not arbeitsweg.bewerten(21)["rot"] and arbeitsweg.bewerten(22)["rot"]
+    monkeypatch.setenv("ARBEIT_NORMAL", "25")
+    assert arbeitsweg.bewerten(26)["plus"] == 1
+
+    # Fehler: Hinweis statt erfundener Zahl, und nichts Geheimes im öffentlichen Log
+    def kaputt(url, params=None, **k):
+        raise arbeitsweg.requests.ConnectionError(f"{url}?key={params['key']}")
+    for antwort in (kaputt, lambda *a, **k: _route(0, 403), lambda *a, **k: _route(None)):
+        monkeypatch.setattr(arbeitsweg.requests, "get", antwort)
+        assert arbeitsweg.fetch()["fehler"]
+    monkeypatch.setenv("ARBEIT_ZIEL", "Musterstraße 12")
+    assert arbeitsweg.fetch()["fehler"]
+    log = capsys.readouterr().out
+    assert "403" in log and "ARBEIT_ZIEL" in log
+    assert not any(x in log for x in ("geheim", "48.11", "48.21", "Musterstraße"))
+
+
 def test_haustuer_alle_modi(tmp_path, monkeypatch):
     import render
     monkeypatch.setenv("TRAM_DEMO", "1")
-    for m in ("schulweg", "tag", "abend"):
+    monkeypatch.setenv("ARBEIT_DEMO", "26")
+    for m in ("schulweg", "arbeit", "tag", "abend"):
         monkeypatch.setenv("HAUSTUER_MODUS", m)
         render.main(str(tmp_path / m))
         assert Image.open(tmp_path / m / "haustuer.jpg").size == (384, 184)
