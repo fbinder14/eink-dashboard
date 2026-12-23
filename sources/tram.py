@@ -18,6 +18,9 @@ from .util import TZ, env, now
 
 UA = {"User-Agent": "eink-dashboard (OpenEPaperLink)", "Accept": "application/json"}
 
+ANZAHL = 5    # die nächste groß, vier unter „danach“
+VERSUCHE = 5  # Abrufe, falls die Liste zu kurz ist
+
 
 def _cfg():
     return {
@@ -124,12 +127,26 @@ def fetch():
     res = {"linie": c["linie"], "richtung": c["richtung"], "abfahrten": [], "fehler": "", "demo": False}
     try:
         hid, _name = _halt_id(c)
-        d = _get(c["efa"] + "XML_DM_REQUEST", {
+        params = {
             "type_dm": "stop", "name_dm": hid, "mode": "direct", "useRealtime": 1,
             "depType": "stopEvents", "limit": 30, "useAllStops": 1,
             "itdDate": t.strftime("%Y%m%d"), "itdTime": t.strftime("%H%M"),
-        })
-        res["abfahrten"] = parse(d, c, t)[:5]  # die nächste groß, vier unter „danach“
+        }
+        # Die Auskunft liefert gelegentlich nur eine stark gekürzte Liste. Dann erneut fragen
+        # und die längste Antwort nehmen.
+        for _ in range(VERSUCHE):
+            try:
+                neu = parse(_get(c["efa"] + "XML_DM_REQUEST", params), c, t)[:ANZAHL]
+            except Exception:  # noqa: BLE001
+                if not res["abfahrten"]:
+                    raise
+                break
+            if len(neu) > len(res["abfahrten"]):
+                res["abfahrten"] = neu
+            if len(res["abfahrten"]) >= ANZAHL:
+                break
+        print("Tram: Abfahrten", ", ".join(x["zeit"] + (" (fällt aus)" if x["aus"] else "")
+                                             for x in res["abfahrten"]) or "keine")
         if not res["abfahrten"]:
             res["fehler"] = "Keine Abfahrten gefunden"
     except Exception as e:  # noqa: BLE001
