@@ -330,6 +330,8 @@ def test_tram_abfahrten(monkeypatch):
         _ev("2026-12-21T06:15:00Z", "2026-12-21T06:15:00Z", isCancelled=True),
         _ev("2026-12-21T06:25:00Z"),
         _ev("2026-12-21T06:35:00Z"),
+        _ev("2026-12-21T06:45:00Z"),
+        _ev("2026-12-21T06:55:00Z"),                                              # sechste: zu viel
     ]}
     aufrufe = []
 
@@ -341,7 +343,7 @@ def test_tram_abfahrten(monkeypatch):
     d = tram.fetch()
     assert aufrufe[1][1]["name_dm"] == "de:2"           # Haltestelle mit Straßenbahn gewählt
     a = d["abfahrten"]
-    assert [x["zeit"] for x in a] == ["7:07", "7:15", "7:25"]
+    assert [x["zeit"] for x in a] == ["7:07", "7:15", "7:25", "7:35", "7:45"]
     assert a[0]["plus"] == 2 and a[0]["plan"] == "7:05"
     assert a[1]["aus"] is True and a[2]["echtzeit"] is False
     assert d["fehler"] == "" and d["linie"] == "6"
